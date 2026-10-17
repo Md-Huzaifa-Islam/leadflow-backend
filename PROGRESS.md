@@ -41,3 +41,7 @@
 - Verified: 141 tests (14 new: signature vectors/tamper/staleness, stage mapping round trip, HubSpot request shapes and errors; e2e signed delivery to a real local HTTP server, 500/503 → success with 100/200 ms backoff gaps, permanent failure → FAILED → redeliver, push on assign + update on stage change, CRM pull marks a lead WON and releases capacity, idempotent second pull). Docker: seed + `pnpm simulate` → contacts pushed.
 - Not verified: live HubSpot calls (no token here); the 10,000-lead load test was not re-run after adding the integration fan-out (it wipes the dev database and needs the owner's go-ahead in this session).
 - Next: Frontend phases 9–11.
+
+## Phase 11 — Docs (2026-10-17)
+- Done: README (highlights, quick start, load-test summary from `docs/load-test-report.md`, API overview, webhook signature), `docs/architecture.md` (pipeline + assignment guarantee with a mermaid diagram).
+- Fixed: assignment latency overflowed the INT4 column for leads queued ~25+ days (seed data), which failed the unassigned sweeper; clamped, with a regression test (142 tests).

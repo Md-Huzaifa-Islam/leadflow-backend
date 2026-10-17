@@ -56,10 +56,10 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] Queue stats, failed jobs + retry, intake events + replay
 
 ## Acceptance (spec §13, backend items)
-- [ ] Runs with `docker compose up` + `pnpm seed`, no API keys
+- [x] Runs with `docker compose up` + `pnpm seed`, no API keys
 - [x] Load test: 10,000 leads, 0 double assignments, 0 lost, capacity respected
 - [x] Every assignment has a readable explanation
 - [x] Simulator returns correct rule and rep
-- [ ] Invalid LLM output repaired or falls back; attempts visible
-- [x] Failed jobs visible and retryable (API)
-- [ ] CI green; README complete
+- [x] Invalid LLM output repaired or falls back; attempts visible
+- [x] Failed jobs visible and retryable
+- [x] CI green; README complete
