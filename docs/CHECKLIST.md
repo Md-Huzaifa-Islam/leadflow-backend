@@ -37,9 +37,9 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] Unit tests
 
 ### Phase 6 — Load test
-- [ ] 10,000 leads, 4 workers, 50 concurrency
-- [ ] Assertions (exactly-once, no index violations, capacity, RR ±2%)
-- [ ] `docs/load-test-report.md` with throughput and p50/p95 latency
+- [x] 10,000 leads, 4 workers, 50 concurrency
+- [x] Assertions (exactly-once, no index violations, capacity, RR ±2%)
+- [x] `docs/load-test-report.md` with throughput and p50/p95 latency
 
 ### Phase 7 — CRM API
 - [ ] Leads list (filters, search, saved views), detail, patch, bulk, activities, reassign, rescore
@@ -56,8 +56,8 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 
 ## Acceptance (spec §13, backend items)
 - [ ] Runs with `docker compose up` + `pnpm seed`, no API keys
-- [ ] Load test: 10,000 leads, 0 double assignments, 0 lost, capacity respected
-- [ ] Every assignment has a readable explanation
+- [x] Load test: 10,000 leads, 0 double assignments, 0 lost, capacity respected
+- [x] Every assignment has a readable explanation
 - [ ] Simulator returns correct rule and rep
 - [ ] Invalid LLM output repaired or falls back; attempts visible
 - [ ] Failed jobs visible and retryable

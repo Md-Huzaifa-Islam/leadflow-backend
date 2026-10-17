@@ -25,3 +25,8 @@
 - Done: transactional `AssignmentService` (cursor `FOR UPDATE SKIP LOCKED` with jittered retry then blocking fallback, conditional capacity reservation, conditional owner claim, partial unique index backstop, cursor/state update, explanation), unassigned queue with reasons + live alert + 1-minute sweeper, reassignment mode, rule simulator, HOT-lead SLA check (delayed job → breach activity, live event, reassignment or keep owner when no alternative).
 - Verified: 102 tests; routing suite (16) incl. 150 leads × 3 concurrent routers → 150 assignments, 0 doubles, exact 50/50/50 rotation, counters equal actual open leads; capacity overflow; weighted 30/10; territory fallback; working hours; SLA with fake timers.
 - Next: Phase 6 — 10,000-lead load test.
+
+## Phase 6 — Load test (2026-10-17)
+- Done: `load-test/run.ts` (resets DB, two-team scenario incl. deliberate capacity overflow, 10,000 intakes at concurrency 50, waits for the pipeline to drain, SQL assertions, steady-state probe of 200 leads, writes `docs/load-test-report.md`).
+- Verified (4 Docker workers on one 8 GB machine): 10,000/10,000 accepted, 0 lost, 0 double assignments, owners always match active assignments, DE reps exactly at capacity 100/100 with 2,700 queued with reasons, round robin 1750×4 (0.00% deviation), counters exact. Throughput 99 leads/s end to end (after tuning lock retries; first run 61, a sleep-heavy variant 29). Steady state: intake p95 ≈ 11 ms, intake → assigned p95 ≈ 29 ms.
+- Next: Phase 7 — CRM API (leads, activities, rules, settings, analytics, SSE).

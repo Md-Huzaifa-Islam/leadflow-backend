@@ -43,7 +43,8 @@ interface RepRow {
   work_days: number[];
 }
 
-const MAX_SKIP_LOCKED_RETRIES = 60;
+/** SKIP LOCKED attempts before queueing on the cursor lock (FOR UPDATE) for a fair, prompt hand-off. */
+const MAX_SKIP_LOCKED_RETRIES = 3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -80,8 +81,8 @@ export class AssignmentService {
         await this.afterCommit(leadId, result, opts);
         return result;
       }
-      // Cursor busy: short jittered backoff, growing with contention.
-      await sleep(2 + Math.random() * 6 * Math.min(attempt, 8));
+      // Cursor busy: a tiny jittered pause, then try again (blocking after a few tries).
+      await sleep(1 + Math.random() * 3);
     }
   }
 
