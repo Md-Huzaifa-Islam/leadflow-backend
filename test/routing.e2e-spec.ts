@@ -191,6 +191,13 @@ describe('routing engine', () => {
     expect(await engine.route(lead!.id)).toEqual({ status: 'unassigned', reason: 'Night: no rep within working hours (Ana off shift)', ruleId: expect.any(String) });
   });
 
+  it('assigns a lead that waited longer than an INT4 of milliseconds', async () => {
+    const { team: t, byName } = await team([{ name: 'Ana' }]);
+    await rule(t.id, 'ROUND_ROBIN');
+    const [old] = await leads(1, { createdAt: new Date(Date.now() - 40 * 24 * 3600_000), status: 'UNASSIGNED' });
+    expect(await engine.route(old!.id)).toMatchObject({ status: 'assigned', userId: byName.Ana!.id, latencyMs: 2_147_483_647 });
+  });
+
   it('uses rule priority and queues leads no rule matches', async () => {
     const eu = await team([{ name: 'Eva' }]);
     const us = await team([{ name: 'Sam' }]);

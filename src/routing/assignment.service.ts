@@ -45,6 +45,9 @@ interface RepRow {
 
 /** SKIP LOCKED attempts before queueing on the cursor lock (FOR UPDATE) for a fair, prompt hand-off. */
 const MAX_SKIP_LOCKED_RETRIES = 3;
+/** `latency_ms` is INT4: a lead that waited ~25+ days in the unassigned queue would overflow it. */
+const MAX_LATENCY_MS = 2_147_483_647;
+export const clampLatency = (ms: number) => Math.min(MAX_LATENCY_MS, Math.max(0, ms));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -113,7 +116,7 @@ export class AssignmentService {
       }
       await tx.lead.update({ where: { id: leadId }, data: { ownerId: userId, status: 'ASSIGNED', assignedAt: now, unassignedReason: null } });
       const explanation = `Manually assigned${opts.actorName ? ` by ${opts.actorName}` : ''} → ${user.name}`;
-      const latencyMs = Math.max(0, now.getTime() - lead.created_at.getTime());
+      const latencyMs = clampLatency(now.getTime() - lead.created_at.getTime());
       const assignment = await tx.assignment.create({ data: { leadId, userId, explanation, latencyMs, createdAt: now } });
       await tx.activity.create({
         data: {
@@ -227,7 +230,7 @@ export class AssignmentService {
           if (claimed !== 1) throw new LostRace();
 
           const explanation = `${opts.reasonPrefix ? `${opts.reasonPrefix} → ` : ''}${this.explain(rule, pick!, chosen, atCapacity)}`;
-          const latencyMs = Math.max(0, now.getTime() - lead.createdAt.getTime());
+          const latencyMs = clampLatency(now.getTime() - lead.createdAt.getTime());
           const assignment = await tx.assignment.create({
             data: { leadId: lead.id, userId: chosen.id, ruleId: rule.id, teamId: rule.teamId, strategy: rule.strategy as Strategy, explanation, latencyMs, createdAt: now },
           });
