@@ -7,3 +7,439 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum Role {
+  ADMIN
+  MANAGER
+  REP
+}
+
+/// System lifecycle of a lead (the sales stage is separate).
+enum LeadStatus {
+  NEW // received; enrichment / scoring / routing in progress
+  UNASSIGNED // routing found no eligible rep; waiting in the unassigned queue
+  ASSIGNED // owned by a rep and open
+  CLOSED // won or lost
+}
+
+enum LeadStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  WON
+  LOST
+}
+
+enum Tier {
+  HOT
+  WARM
+  COLD
+}
+
+enum Strategy {
+  ROUND_ROBIN
+  WEIGHTED
+  LEAST_LOADED
+  TERRITORY
+}
+
+enum SourceType {
+  FORM
+  WEBHOOK
+  CSV
+}
+
+enum ActivityType {
+  CREATED
+  DUPLICATE_MERGED
+  ENRICHED
+  SCORED
+  ASSIGNED
+  UNASSIGNED
+  REASSIGNED
+  SLA_BREACHED
+  STAGE_CHANGED
+  NOTE
+  CALL
+  EMAIL
+  CRM_SYNCED
+}
+
+enum IntakeStatus {
+  RECEIVED
+  PROCESSED
+  DUPLICATE
+  FAILED
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  name          String
+  role          Role     @default(REP)
+  active        Boolean  @default(true)
+  maxOpenLeads  Int      @default(50) @map("max_open_leads")
+  /// Open leads currently owned. Changed only by conditional updates inside assignment
+  /// transactions (`... WHERE open_lead_count < max_open_leads`), which is what makes the
+  /// capacity limit safe under concurrency.
+  openLeadCount Int      @default(0) @map("open_lead_count")
+  timezone      String   @default("UTC")
+  workStart     String   @default("09:00") @map("work_start")
+  workEnd       String   @default("17:00") @map("work_end")
+  /// ISO weekdays (1 = Monday … 7 = Sunday).
+  workDays      Int[]    @default([1, 2, 3, 4, 5]) @map("work_days")
+  weight        Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  teams       TeamMember[]
+  leads       Lead[]       @relation("LeadOwner")
+  assignments Assignment[]
+  activities  Activity[]
+  savedViews  SavedView[]
+
+  @@map("users")
+}
+
+model Team {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  members TeamMember[]
+  rules   RoutingRule[]
+  cursor  RotationCursor?
+
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId String @map("team_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@map("team_members")
+}
+
+/// One row per team; locked with FOR UPDATE SKIP LOCKED while choosing the next rep.
+model RotationCursor {
+  teamId             String   @id @map("team_id") @db.Uuid
+  lastAssignedUserId String?  @map("last_assigned_user_id") @db.Uuid
+  version            Int      @default(0)
+  /// Strategy state, e.g. smooth weighted round-robin current weights.
+  state              Json     @default("{}")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("rotation_cursors")
+}
+
+model Lead {
+  id               String     @id @default(uuid()) @db.Uuid
+  email            String
+  emailNormalized  String     @unique @map("email_normalized")
+  firstName        String?    @map("first_name")
+  lastName         String?    @map("last_name")
+  phone            String?
+  title            String?
+  companyName      String?    @map("company_name")
+  domain           String?
+  industry         String?
+  sizeBand         String?    @map("size_band")
+  country          String?
+  websiteTitle     String?    @map("website_title")
+  message          String?
+  source           String
+  sourceId         String?    @map("source_id") @db.Uuid
+  status           LeadStatus @default(NEW)
+  stage            LeadStage  @default(NEW)
+  ownerId          String?    @map("owner_id") @db.Uuid
+  unassignedReason String?    @map("unassigned_reason")
+  score            Int?
+  tier             Tier?
+  scoreReasons     Json?      @map("score_reasons")
+  nextAction       String?    @map("next_action")
+  crmExternalId    String?    @map("crm_external_id")
+  correlationId    String?    @map("correlation_id")
+  firstContactedAt DateTime?  @map("first_contacted_at")
+  enrichedAt       DateTime?  @map("enriched_at")
+  scoredAt         DateTime?  @map("scored_at")
+  assignedAt       DateTime?  @map("assigned_at")
+  closedAt         DateTime?  @map("closed_at")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  owner         User?          @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  intakeSource  IntakeSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  assignments   Assignment[]
+  activities    Activity[]
+  scoreAttempts ScoreAttempt[]
+  intakeEvents  IntakeEvent[]
+  crmSyncLogs   CrmSyncLog[]
+
+  @@index([ownerId, status])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([domain])
+  @@map("leads")
+}
+
+/// A partial unique index (migration) allows only one active assignment per lead.
+model Assignment {
+  id          String    @id @default(uuid()) @db.Uuid
+  leadId      String    @map("lead_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  ruleId      String?   @map("rule_id") @db.Uuid
+  teamId      String?   @map("team_id") @db.Uuid
+  strategy    Strategy?
+  explanation String
+  active      Boolean   @default(true)
+  /// Milliseconds from intake to this assignment.
+  latencyMs   Int?      @map("latency_ms")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  endedAt     DateTime? @map("ended_at")
+
+  lead Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rule RoutingRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([userId, active])
+  @@index([ruleId])
+  @@map("assignments")
+}
+
+model RoutingRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  priority    Int
+  /// Condition tree: { combinator: AND|OR, rules: [ {field, op, value} | group ] }.
+  conditions  Json
+  strategy    Strategy
+  teamId      String   @map("team_id") @db.Uuid
+  /// TERRITORY only: { "DE": "<userId>", ... }.
+  territories Json?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  team        Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  assignments Assignment[]
+
+  @@index([enabled, priority])
+  @@map("routing_rules")
+}
+
+/// Ideal customer profile injected into the scoring prompt (single row).
+model ScoringProfile {
+  id            String   @id @default(uuid()) @db.Uuid
+  industries    String[]
+  sizes         String[]
+  countries     String[]
+  keywords      String[]
+  promptVersion String   @default("v1") @map("prompt_version")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("scoring_profiles")
+}
+
+model ScoreAttempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  leadId        String   @map("lead_id") @db.Uuid
+  provider      String
+  model         String
+  promptVersion String   @map("prompt_version")
+  /// 1 = first try, 2-3 = repair retries; fallback attempts use provider "rules".
+  attempt       Int      @default(1)
+  rawOutput     String   @map("raw_output")
+  valid         Boolean
+  error         String?
+  latencyMs     Int      @map("latency_ms")
+  tokensIn      Int      @default(0) @map("tokens_in")
+  tokensOut     Int      @default(0) @map("tokens_out")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("score_attempts")
+}
+
+model Activity {
+  id        String       @id @default(uuid()) @db.Uuid
+  leadId    String       @map("lead_id") @db.Uuid
+  actorId   String?      @map("actor_id") @db.Uuid
+  type      ActivityType
+  payload   Json         @default("{}")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  lead  Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([type, createdAt])
+  @@map("activities")
+}
+
+model IntakeSource {
+  id        String     @id @default(uuid()) @db.Uuid
+  key       String     @unique
+  type      SourceType
+  name      String
+  /// WEBHOOK/CSV: lead field → JSON path (webhook) or column name (CSV).
+  fieldMap  Json       @default("{}") @map("field_map")
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  events  IntakeEvent[]
+  leads   Lead[]
+  imports CsvImport[]
+
+  @@map("intake_sources")
+}
+
+model IntakeEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  sourceId       String       @map("source_id") @db.Uuid
+  rawPayload     Json         @map("raw_payload")
+  idempotencyKey String?      @map("idempotency_key")
+  ip             String?
+  leadId         String?      @map("lead_id") @db.Uuid
+  status         IntakeStatus @default(RECEIVED)
+  error          String?
+  correlationId  String       @map("correlation_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  processedAt    DateTime?    @map("processed_at")
+
+  source IntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  lead   Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceId, idempotencyKey])
+  @@index([createdAt])
+  @@index([status])
+  @@map("intake_events")
+}
+
+model CsvImport {
+  id          String       @id @default(uuid()) @db.Uuid
+  sourceId    String       @map("source_id") @db.Uuid
+  filename    String
+  /// Column → lead field mapping chosen in the UI.
+  mapping     Json
+  status      ImportStatus @default(PENDING)
+  total       Int          @default(0)
+  succeeded   Int          @default(0)
+  failed      Int          @default(0)
+  /// [{ row, error }]
+  errors      Json         @default("[]")
+  createdById String?      @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at")
+  finishedAt  DateTime?    @map("finished_at")
+
+  source IntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@map("csv_imports")
+}
+
+model CrmSyncLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  leadId     String?  @map("lead_id") @db.Uuid
+  direction  String // PUSH | PULL
+  provider   String
+  status     String // SUCCESS | FAILED
+  externalId String?  @map("external_id")
+  detail     Json     @default("{}")
+  error      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("crm_sync_logs")
+}
+
+/// Storage for the mock HubSpot provider (shown on /mock-hubspot).
+model MockCrmContact {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique
+  firstName      String?  @map("first_name")
+  lastName       String?  @map("last_name")
+  company        String?
+  lifecycleStage String   @default("lead") @map("lifecycle_stage")
+  ownerEmail     String?  @map("owner_email")
+  leadScore      Int?     @map("lead_score")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([updatedAt])
+  @@map("mock_crm_contacts")
+}
+
+model WebhookEndpoint {
+  id         String            @id @default(uuid()) @db.Uuid
+  url        String
+  secret     String
+  events     String[]
+  active     Boolean           @default(true)
+  createdAt  DateTime          @default(now()) @map("created_at")
+  deliveries WebhookDelivery[]
+
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id             String         @id @default(uuid()) @db.Uuid
+  endpointId     String         @map("endpoint_id") @db.Uuid
+  event          String
+  payload        Json
+  status         DeliveryStatus @default(PENDING)
+  attempts       Int            @default(0)
+  responseStatus Int?           @map("response_status")
+  lastError      String?        @map("last_error")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  deliveredAt    DateTime?      @map("delivered_at")
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt])
+  @@map("webhook_deliveries")
+}
+
+model SavedView {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  filters   Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("saved_views")
+}
+
+/// Key/value settings (e.g. SLA minutes override).
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

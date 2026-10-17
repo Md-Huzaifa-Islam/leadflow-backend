@@ -5,14 +5,14 @@ the load test and the n8n example. Companion repo: `leadflow-frontend`.
 Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blocked.
 
 ### Phase 1 — Scaffold
-- [ ] NestJS API + separate worker entrypoint (same codebase, two processes)
-- [ ] Health endpoints (DB + Redis), error format, pino logs with correlation id
-- [ ] Dockerfile + compose: postgres, redis, api, worker (scalable)
-- [ ] `.env.example`, CI (lint, typecheck, tests with Postgres + Redis, build, Docker)
+- [x] NestJS API + separate worker entrypoint (same codebase, two processes)
+- [x] Health endpoints (DB + Redis), error format, pino logs with correlation id
+- [x] Dockerfile + compose: postgres, redis, api, worker (scalable)
+- [x] `.env.example`, CI (lint, typecheck, tests with Postgres + Redis, build, Docker)
 
 ### Phase 2 — Data model
-- [ ] Prisma schema (spec §5) + partial unique index (one active assignment per lead)
-- [ ] Seed: admin, manager, 6 reps, EU/US teams, 5 rules (all strategies), 300 historical leads
+- [x] Prisma schema (spec §5) + partial unique index (one active assignment per lead)
+- [x] Seed: admin, manager, 6 reps, EU/US teams, 5 rules (all strategies), 300 historical leads
 
 ### Phase 3 — Intake
 - [ ] `POST /intake/form/:key`, `POST /intake/webhook/:key` (field map), 202 + async
@@ -28,8 +28,8 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [ ] Tests
 
 ### Phase 5 — Routing engine
-- [ ] Rule evaluator (AND/OR groups, operators)
-- [ ] Strategies: ROUND_ROBIN, WEIGHTED, LEAST_LOADED, TERRITORY
+- [x] Rule evaluator (AND/OR groups, operators)
+- [~] Strategies: ROUND_ROBIN, WEIGHTED, LEAST_LOADED, TERRITORY (pure functions + tests done; transactional wiring in phase 5)
 - [ ] Rep constraints: active, capacity, working hours + timezone
 - [ ] Transactional assignment: cursor `FOR UPDATE SKIP LOCKED`, conditional owner update, partial unique index
 - [ ] Unassigned queue + alert, readable explanation

@@ -10,3 +10,9 @@ One line per decision, with the reason.
 - Worker containers report liveness through a Redis heartbeat key (TTL 30 s) checked by `dist/scripts/worker-health.js`, since workers expose no HTTP port.
 - Public intake routes answer CORS for any origin without credentials (forms embedded on customer sites); every other route uses the credentialed allowlist.
 - Tests use database `leadflow_test`, Redis db 1 and a per-run queue prefix, so they never touch dev data.
+- `User.openLeadCount` is a maintained counter changed only by conditional updates (`… WHERE open_lead_count < max_open_leads`); this makes capacity a single atomic row operation instead of a count-then-insert race. A CHECK keeps it non-negative.
+- `RotationCursor.state` (JSON) stores strategy state; WEIGHTED uses smooth weighted round-robin (nginx algorithm) for exact, burst-free shares.
+- Lead `status` is the system lifecycle (NEW → ASSIGNED/UNASSIGNED → CLOSED) and `stage` is the sales pipeline (NEW → CONTACTED → QUALIFIED → PROPOSAL → WON/LOST); "open" means ASSIGNED.
+- TERRITORY falls back to round robin within the team when the territory owner is unavailable, rather than leaving the lead unassigned.
+- Seeded reps work 06:00–22:00 local every day, so the live demo routes leads whatever time it is run.
+- Dedup uses a unique `email_normalized` (Gmail dots/+tags stripped) plus a domain + first/last-name match.
