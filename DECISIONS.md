@@ -38,3 +38,10 @@ One line per decision, with the reason.
 - SSE events carry ids and display fields only and go to every signed-in user; clients refetch through the normal (role-filtered) endpoints, so reps never see leads they couldn't query.
 - Replaying an intake event clears its result and reprocesses it with the source's current field map; dedup merges it if the lead already exists, so replay never duplicates leads.
 - Webhook secrets are returned only on creation or rotation; listings show a short hint.
+- CRM pushes are one job per lead change; the job sends the lead's current state and skips itself when that exact snapshot (`updated_at`) was already pushed. A fixed-window job id would drop a change made right after a push completed.
+- Storing the CRM external id uses a raw update that leaves `updated_at` alone, so it doesn't make the pushed snapshot look stale.
+- Pulled CRM stages go through the same locked stage-change path as the UI (system actor, `via: crm`), and those changes are not pushed back. HubSpot `lead` without a lead status is ambiguous (NEW vs CONTACTED) and never moves a lead.
+- The pull watermark is the newest `updatedAt` seen from the CRM (its clock, not ours); the seed sets it to seeding time so demo contacts are not re-applied.
+- Each webhook delivery is its own job (default 8 attempts, 10 s doubling backoff), so a slow endpoint doesn't delay others; endpoints are admin-configured and may be plain http (e.g. n8n on the Docker network).
+- Signature format `t=<unix>,v1=<hex HMAC-SHA256(secret, "t.body")>` (Stripe-style) so receivers can reject replays; `verifyWebhook` in `src/shared/crm.ts` is the reference implementation.
+- Webhook subscriptions are cached for 5 s in each process, so events without subscribers cost no queue traffic (important at load-test volume); endpoint changes invalidate the cache locally.

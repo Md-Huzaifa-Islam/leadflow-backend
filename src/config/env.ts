@@ -30,6 +30,11 @@ const envSchema = z.object({
   /** Minutes a HOT lead may stay uncontacted before it is reassigned. */
   SLA_HOT_MINUTES: z.coerce.number().int().positive().default(15),
   CRM_PULL_INTERVAL_MINUTES: z.coerce.number().int().positive().default(10),
+  /** Push contacts to the CRM when leads are assigned or change stage. */
+  CRM_SYNC_ENABLED: bool.default('true'),
+  /** Outbound webhooks: attempts per delivery and the first retry delay (doubles each time). */
+  WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
+  WEBHOOK_BACKOFF_MS: z.coerce.number().int().min(10).default(10_000),
 
   LLM_PROVIDER: z.enum(['mock', 'openai', 'anthropic']).optional(),
   OPENAI_API_KEY: z.string().optional(),

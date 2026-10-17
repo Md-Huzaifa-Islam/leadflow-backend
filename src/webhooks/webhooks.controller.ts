@@ -4,8 +4,10 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
 import { AppException } from '../common/app-exception';
 import { Roles } from '../common/decorators';
+import { EventsService } from '../events/events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { webhookEndpointPatchSchema, webhookEndpointSchema } from '../shared';
+import { WebhookDeliveryService } from './webhook-delivery.service';
 
 class WebhookDto extends createZodDto(webhookEndpointSchema) {}
 class WebhookPatchDto extends createZodDto(webhookEndpointPatchSchema) {}
@@ -18,7 +20,11 @@ const mask = <T extends { secret: string }>({ secret, ...rest }: T) => ({ ...res
 @Roles('ADMIN')
 @Controller('webhooks')
 export class WebhooksController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly deliveryService: WebhookDeliveryService,
+    private readonly events: EventsService,
+  ) {}
 
   @Get()
   async list() {
@@ -28,12 +34,16 @@ export class WebhooksController {
 
   @Post()
   async create(@Body() body: WebhookDto) {
-    return this.prisma.webhookEndpoint.create({ data: { ...body, secret: newSecret() } });
+    const endpoint = await this.prisma.webhookEndpoint.create({ data: { ...body, secret: newSecret() } });
+    this.events.invalidateSubscriptions();
+    return endpoint;
   }
 
   @Patch(':id')
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() body: WebhookPatchDto) {
-    return mask(await this.prisma.webhookEndpoint.update({ where: { id }, data: body }));
+    const endpoint = await this.prisma.webhookEndpoint.update({ where: { id }, data: body });
+    this.events.invalidateSubscriptions();
+    return mask(endpoint);
   }
 
   @Post(':id/rotate-secret')
@@ -46,6 +56,25 @@ export class WebhooksController {
   @HttpCode(204)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.prisma.webhookEndpoint.delete({ where: { id } });
+    this.events.invalidateSubscriptions();
+  }
+
+  @Post(':id/test')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Sends a signed `webhook.test` event to the endpoint.' })
+  async test(@Param('id', ParseUUIDPipe) id: string) {
+    const endpoint = await this.prisma.webhookEndpoint.findUnique({ where: { id }, select: { id: true } });
+    if (!endpoint) throw AppException.notFound('Webhook endpoint');
+    return this.deliveryService.sendTest(id);
+  }
+
+  @Post('deliveries/:deliveryId/redeliver')
+  @HttpCode(202)
+  async redeliver(@Param('deliveryId', ParseUUIDPipe) deliveryId: string) {
+    const delivery = await this.prisma.webhookDelivery.findUnique({ where: { id: deliveryId }, select: { id: true } });
+    if (!delivery) throw AppException.notFound('Webhook delivery');
+    await this.deliveryService.redeliver(deliveryId);
+    return { id: deliveryId, status: 'PENDING' };
   }
 
   @Get(':id/deliveries')

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from '../auth/password';
 import { mockEnrich } from '../enrichment/mock-enrichment';
 import { leastLoaded, roundRobin, territory, weighted, type Candidate, type Pick } from '../routing/strategies';
-import { describeGroup, evaluateGroup, MOCK_COMPANIES, normalizeEmail, ruleBasedScore } from '../shared';
+import { describeGroup, evaluateGroup, MOCK_COMPANIES, normalizeEmail, ruleBasedScore, STAGE_TO_CRM } from '../shared';
 import {
   DEMO_PASSWORD, FIRST_NAMES, FREE_DOMAINS, ICP, LAST_NAMES, MESSAGES, REPS, RULES, SOURCES, TITLES, UNKNOWN_DOMAINS,
 } from './demo-data';
@@ -257,7 +257,7 @@ async function main() {
 
     if (['QUALIFIED', 'PROPOSAL', 'WON'].includes(stage) || score.tier === 'HOT') {
       const contactId = randomUUID();
-      contacts.push({ id: contactId, email, firstName: first, lastName: last, company: enrichment.companyName, lifecycleStage: stage === 'WON' ? 'customer' : 'salesqualifiedlead', ownerEmail: `${REPS.find((x) => x.name === chosen.name)!.key}@leadflow.dev`, leadScore: score.score, createdAt: assignedAt });
+      contacts.push({ id: contactId, email, firstName: first, lastName: last, company: enrichment.companyName, ...STAGE_TO_CRM[stage], ownerEmail: `${REPS.find((x) => x.name === chosen.name)!.key}@leadflow.dev`, leadScore: score.score, createdAt: assignedAt, updatedAt: new Date(assignedAt.getTime() + 1500) });
       syncLogs.push({ leadId, direction: 'PUSH', provider: 'mock', status: 'SUCCESS', externalId: contactId, detail: { stage }, createdAt: new Date(assignedAt.getTime() + 1500) });
       lead.crmExternalId = contactId;
       leads[leads.length - 1]!.crmExternalId = contactId;
@@ -276,6 +276,8 @@ async function main() {
   for (const [teamId, c] of cursors) {
     await prisma.rotationCursor.create({ data: { teamId, lastAssignedUserId: c.last, state: c.state as Prisma.InputJsonValue } });
   }
+  // The CRM pull starts from now, so it only applies changes made after seeding.
+  await prisma.setting.create({ data: { key: 'crmLastPullAt', value: new Date().toISOString() } });
   await prisma.$executeRaw`
     UPDATE users u SET open_lead_count = (SELECT count(*) FROM leads l WHERE l.owner_id = u.id AND l.status = 'ASSIGNED')`;
 

@@ -144,12 +144,12 @@ export class LeadsService {
    * Moves a lead through the pipeline. Runs with the lead row locked so it serialises with
    * routing and reassignment; the capacity counter moves in the same transaction.
    */
-  async changeStage(id: string, to: Stage, user: AuthUser) {
+  async changeStage(id: string, to: Stage, user: AuthUser | null, meta: { via?: 'crm' } = {}) {
     const now = new Date();
     const outcome = await this.prisma.$transaction(async (tx) => {
       const [lead] = await tx.$queryRaw<Array<{ id: string; owner_id: string | null; status: string; stage: LeadStage; first_contacted_at: Date | null }>>`
         SELECT id, owner_id, status, stage, first_contacted_at FROM leads WHERE id = ${id}::uuid FOR UPDATE`;
-      if (!lead || !this.canSee(lead.owner_id, user)) throw AppException.notFound('Lead');
+      if (!lead || (user && !this.canSee(lead.owner_id, user))) throw AppException.notFound('Lead');
       const from = lead.stage as Stage;
       if (from === to) return null;
 
@@ -178,11 +178,11 @@ export class LeadsService {
         }
       }
       await tx.lead.update({ where: { id }, data });
-      await tx.activity.create({ data: { leadId: id, actorId: user.id, type: 'STAGE_CHANGED', payload: { from, to }, createdAt: now } });
+      await tx.activity.create({ data: { leadId: id, actorId: user?.id ?? null, type: 'STAGE_CHANGED', payload: { from, to, ...meta }, createdAt: now } });
       return { from, to, reroute };
     });
     if (!outcome) return;
-    await this.events.publish('lead.status_changed', id, { from: outcome.from, to: outcome.to });
+    await this.events.publish('lead.status_changed', id, { from: outcome.from, to: outcome.to, ...meta });
     if (outcome.reroute) await this.queues.add(QUEUES.ROUTE, 'route', { leadId: id, correlationId: `reopen-${id}` }, { jobId: `route-reopen-${id}-${now.getTime()}` });
   }
 

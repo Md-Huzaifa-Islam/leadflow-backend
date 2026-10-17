@@ -48,9 +48,9 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] `pnpm simulate` (a realistic lead every 2 s)
 
 ### Phase 8 — Integrations
-- [ ] `CrmSyncProvider` (HubSpot + mock), push on change, pull every 10 min, mock HubSpot data
-- [ ] Outbound webhooks with HMAC + exponential backoff
-- [ ] n8n example workflow JSON
+- [x] `CrmSyncProvider` (HubSpot + mock), push on change, pull every 10 min, mock HubSpot data
+- [x] Outbound webhooks with HMAC + exponential backoff
+- [x] n8n example workflow JSON
 
 ### Ops
 - [x] Queue stats, failed jobs + retry, intake events + replay

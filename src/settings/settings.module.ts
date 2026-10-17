@@ -4,10 +4,9 @@ import { IntakeSourcesController } from './intake-sources.controller';
 import { ScoringProfileController } from './scoring-profile.controller';
 import { TeamsController } from './teams.controller';
 import { UsersController } from './users.controller';
-import { WebhooksController } from './webhooks.controller';
 
 @Module({
   imports: [RoutingModule],
-  controllers: [ScoringProfileController, UsersController, TeamsController, IntakeSourcesController, WebhooksController],
+  controllers: [ScoringProfileController, UsersController, TeamsController, IntakeSourcesController],
 })
 export class SettingsModule {}

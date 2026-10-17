@@ -387,6 +387,7 @@ model MockCrmContact {
   lastName       String?  @map("last_name")
   company        String?
   lifecycleStage String   @default("lead") @map("lifecycle_stage")
+  leadStatus     String?  @map("lead_status")
   ownerEmail     String?  @map("owner_email")
   leadScore      Int?     @map("lead_score")
   createdAt      DateTime @default(now()) @map("created_at")

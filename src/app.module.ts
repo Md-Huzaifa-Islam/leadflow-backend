@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
+import { CrmModule } from './crm/crm.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
 import { LlmModule } from './llm/llm.module';
@@ -19,6 +20,7 @@ import { LeadsModule } from './leads/leads.module';
 import { OpsModule } from './ops/ops.module';
 import { SettingsModule } from './settings/settings.module';
 import { StreamModule } from './stream/stream.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueuesModule } from './queues/queues.module';
 import { RedisModule } from './redis/redis.module';
@@ -61,6 +63,8 @@ export const loggerModule = (service: string) =>
     AnalyticsModule,
     OpsModule,
     StreamModule,
+    CrmModule,
+    WebhooksModule,
   ],
   controllers: [HealthController],
   providers: [

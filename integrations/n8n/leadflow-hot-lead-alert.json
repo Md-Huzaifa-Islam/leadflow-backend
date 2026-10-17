@@ -1,0 +1,78 @@
+{
+  "name": "LeadFlow: HOT lead assigned → Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadflow",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "3f0c2a52-0d6f-4c1e-9a51-6a1d7a3b1e01",
+      "name": "LeadFlow webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "leadflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies X-LeadFlow-Signature: t=<unix>,v1=hex(HMAC-SHA256(secret, `${t}.${body}`)).\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto and LEADFLOW_WEBHOOK_SECRET in n8n's environment.\nconst crypto = require('crypto');\nconst secret = $env.LEADFLOW_WEBHOOK_SECRET;\nconst out = [];\nfor (const item of $input.all()) {\n  const header = item.json.headers['x-leadflow-signature'] || '';\n  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')));\n  // LeadFlow sends compact JSON, so re-serialising the parsed body reproduces the signed bytes.\n  const body = JSON.stringify(item.json.body);\n  const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${body}`).digest('hex');\n  const fresh = Math.abs(Date.now() / 1000 - Number(parts.t)) < 300;\n  const valid = !!parts.v1 && parts.v1.length === expected.length && crypto.timingSafeEqual(Buffer.from(parts.v1), Buffer.from(expected));\n  if (!valid || !fresh) throw new Error('Invalid LeadFlow signature');\n  out.push({ json: item.json.body });\n}\nreturn out;"
+      },
+      "id": "3f0c2a52-0d6f-4c1e-9a51-6a1d7a3b1e02",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.event }}",
+              "rightValue": "lead.assigned",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.data.lead.tier }}",
+              "rightValue": "HOT",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3f0c2a52-0d6f-4c1e-9a51-6a1d7a3b1e03",
+      "name": "HOT lead assigned?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "value": "#sales", "mode": "name" },
+        "text": "=:fire: *HOT lead* {{ $json.data.lead.firstName }} {{ $json.data.lead.lastName }} ({{ $json.data.lead.companyName || $json.data.lead.domain }}) scored {{ $json.data.lead.score }} → assigned to *{{ $json.data.repName }}*\n_{{ $json.data.explanation }}_\nNext step: {{ $json.data.lead.nextAction }}",
+        "otherOptions": {}
+      },
+      "id": "3f0c2a52-0d6f-4c1e-9a51-6a1d7a3b1e04",
+      "name": "Notify #sales",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, -80],
+      "credentials": { "slackApi": { "id": "REPLACE_ME", "name": "Slack account" } }
+    }
+  ],
+  "connections": {
+    "LeadFlow webhook": { "main": [[{ "node": "Verify signature", "type": "main", "index": 0 }]] },
+    "Verify signature": { "main": [[{ "node": "HOT lead assigned?", "type": "main", "index": 0 }]] },
+    "HOT lead assigned?": { "main": [[{ "node": "Notify #sales", "type": "main", "index": 0 }], []] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}
