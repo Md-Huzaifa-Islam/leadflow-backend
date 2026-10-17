@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { MockLlmProvider } from '../src/llm/mock-llm.provider';
+import { QueueService } from '../src/queues/queue.service';
 import { createSources, db, resetDb } from './db';
 import { closeApp, getApp } from './helpers';
 import { startWorker, stopWorker, waitFor } from './worker';
@@ -76,7 +77,6 @@ describe('pipeline: intake → enrich → score', () => {
 
   it('queues routing once scoring is done', async () => {
     const lead = await submit(emailWithFault('none').replace('buyer', 'route'));
-    const { QueueService } = await import('../src/queues/queue.service');
     const job = await (await getApp()).get(QueueService).get('route').getJob(`route-${lead.id}`);
     expect(job?.data).toMatchObject({ leadId: lead.id, correlationId: lead.correlationId });
   });

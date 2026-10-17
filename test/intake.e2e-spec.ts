@@ -1,5 +1,7 @@
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { QUEUES } from '../src/queues/queue-names';
+import { QueueService } from '../src/queues/queue.service';
 import { createSources, createUser, db, resetDb } from './db';
 import { closeApp, getApp } from './helpers';
 import { startWorker, stopWorker, waitFor } from './worker';
@@ -117,8 +119,7 @@ describe('intake', () => {
     });
 
     it('queues enrichment only for new leads', async () => {
-      const queue = (await import('../src/queues/queue-names')).QUEUES.ENRICH;
-      const { QueueService } = await import('../src/queues/queue.service');
+      const queue = QUEUES.ENRICH;
       const lead = await db.lead.findUniqueOrThrow({ where: { emailNormalized: 'burst@gmail.com' } });
       const jobs = await (await getApp()).get(QueueService).get(queue).getJobs(['waiting', 'delayed', 'active', 'completed', 'failed']);
       expect(jobs.filter((j) => j.data.leadId === lead.id)).toHaveLength(1);
