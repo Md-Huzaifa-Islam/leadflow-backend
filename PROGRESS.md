@@ -45,3 +45,7 @@
 ## Phase 11 — Docs (2026-10-17)
 - Done: README (highlights, quick start, load-test summary from `docs/load-test-report.md`, API overview, webhook signature), `docs/architecture.md` (pipeline + assignment guarantee with a mermaid diagram).
 - Fixed: assignment latency overflowed the INT4 column for leads queued ~25+ days (seed data), which failed the unassigned sweeper; clamped, with a regression test (142 tests).
+
+## Load test re-run with integrations (2026-10-17)
+- Re-ran `pnpm loadtest` in an isolated compose project (own volumes, 4 workers) so the dev database was untouched: PASS, 10,000/10,000, 0 lost, 0 doubles, capacity exact, RR 1750×4, 104 leads/s, steady-state intake → assigned p95 26 ms, with 10,199 CRM pushes happening alongside. The report now counts only fresh worker heartbeats (the earlier "8 workers" included keys from replaced containers).
+- Added `docs/portfolio.md` (case study with measured numbers, Upwork title, Loom script, owner TODOs for live demo, recordings and API keys).

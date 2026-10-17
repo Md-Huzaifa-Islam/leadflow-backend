@@ -29,6 +29,8 @@ flowchart LR
 - **Operable:** correlation id from intake to assignment in every log line, `/ops` endpoints for queue stats, failed-job retry and intake replay, SSE live stream.
 - **Runs with zero API keys.** Every external service sits behind a provider interface with a deterministic mock.
 
+Portfolio material (case study, Upwork copy, Loom script, live demo and API-key checklist): [`docs/portfolio.md`](docs/portfolio.md).
+
 ## Quick start
 
 ```bash
@@ -60,16 +62,18 @@ asserts the guarantees in SQL. Latest run, from [`docs/load-test-report.md`](doc
 | Reps over capacity | **0** (the capacity-limited team filled to exactly 100/100/100) |
 | Capacity counters equal actual open leads | ✅ |
 | Round robin over 4 reps | 1,750 each (0.00% deviation, limit ±2%) |
-| End-to-end throughput | 99 leads/s on one machine |
-| Steady state: intake HTTP p95 / intake → assigned p95 | 11 ms / 29 ms |
+| End-to-end throughput | 104 leads/s on one machine (4 workers), with CRM push and webhook fan-out enabled |
+| Steady state: intake HTTP p95 / intake → assigned p95 | 8.6 ms / 26 ms |
 
 The capacity overflow is deliberate: 3,000 leads target a team with room for 300, and the
 other 2,700 wait in the unassigned queue with the reason “all eligible reps are at capacity”.
 
 ```bash
 # INTAKE_RATE_LIMIT_PER_MINUTE raised in .env first
-docker compose up -d --build --scale worker=4
-LOADTEST_CONFIRM=wipe pnpm loadtest     # wipes the dev database; run `pnpm seed` afterwards
+# isolated stack with its own volumes, so demo data is untouched (stop the dev stack first: same ports)
+COMPOSE_PROJECT_NAME=leadflow-load docker compose up -d --build --scale worker=4 --wait
+LOADTEST_CONFIRM=wipe pnpm loadtest
+COMPOSE_PROJECT_NAME=leadflow-load docker compose down -v
 ```
 
 ## API overview (`/api/v1`)

@@ -119,7 +119,11 @@ async function main() {
     process.exit(2);
   }
   const redis = new IORedis(REDIS_URL);
-  const workers = (await redis.keys('leadflow:worker:*')).length;
+  // Heartbeats are refreshed every 10 s with a 30 s TTL: only count recent ones, so
+  // containers replaced moments ago (keys not yet expired) aren't counted twice.
+  const keys = await redis.keys('leadflow:worker:*');
+  const beats = keys.length ? await redis.mget(keys) : [];
+  const workers = beats.filter((b) => b && Date.now() - Date.parse(b) < 15_000).length;
   await redis.quit();
   console.log(`LeadFlow load test: ${TOTAL} leads, concurrency ${CONCURRENCY}, ${workers} worker process(es) alive`);
 

@@ -45,3 +45,5 @@ One line per decision, with the reason.
 - Each webhook delivery is its own job (default 8 attempts, 10 s doubling backoff), so a slow endpoint doesn't delay others; endpoints are admin-configured and may be plain http (e.g. n8n on the Docker network).
 - Signature format `t=<unix>,v1=<hex HMAC-SHA256(secret, "t.body")>` (Stripe-style) so receivers can reject replays; `verifyWebhook` in `src/shared/crm.ts` is the reference implementation.
 - Webhook subscriptions are cached for 5 s in each process, so events without subscribers cost no queue traffic (important at load-test volume); endpoint changes invalidate the cache locally.
+- The load test runs in its own compose project (`COMPOSE_PROJECT_NAME=leadflow-load`, own volumes) so it never wipes demo data; it counts only workers whose heartbeat is under 15 s old.
+- Items that need the owner's accounts or keys (live demo, recordings, real LLM/HubSpot keys, CI token) are tracked as TODOs in `docs/portfolio.md`; everything else in the docs is measured.
