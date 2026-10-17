@@ -33,7 +33,7 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL: z.string().default('claude-haiku-4-5'),
+  ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
   /** Use the LLM over fetched homepage text during enrichment (real providers only). */
   ENRICH_WITH_LLM: bool.default('false'),
 

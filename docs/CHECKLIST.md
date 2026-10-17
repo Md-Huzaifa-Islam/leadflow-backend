@@ -22,10 +22,10 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] Tests
 
 ### Phase 4 — Enrichment & scoring
-- [ ] Enrichment (mock lookup of ~50 domains + heuristics; optional LLM over homepage)
-- [ ] `LlmProvider`: OpenAI, Anthropic, Mock; strict Zod JSON; repair ×2 then rule-based fallback
-- [ ] ScoreAttempt (model, promptVersion, latency, tokens), editable ICP profile
-- [ ] Tests
+- [x] Enrichment (mock lookup of ~50 domains + heuristics; optional LLM over homepage)
+- [x] `LlmProvider`: OpenAI, Anthropic, Mock; strict Zod JSON; repair ×2 then rule-based fallback
+- [x] ScoreAttempt (model, promptVersion, latency, tokens), editable ICP profile
+- [x] Tests
 
 ### Phase 5 — Routing engine
 - [x] Rule evaluator (AND/OR groups, operators)

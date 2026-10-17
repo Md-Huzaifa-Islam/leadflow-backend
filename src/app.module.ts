@@ -7,6 +7,8 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from './auth/auth.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
+import { LlmModule } from './llm/llm.module';
+import { ScoringModule } from './scoring/scoring.module';
 import { env } from './config/env';
 import { EventsModule } from './events/events.module';
 import { HealthController } from './health/health.controller';
@@ -45,6 +47,8 @@ export const loggerModule = (service: string) =>
     EventsModule,
     AuthModule,
     IntakeModule,
+    LlmModule,
+    ScoringModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -14,3 +14,9 @@
 - Done: auth (login → httpOnly session cookie or Bearer; CSRF header check for cookie writes; role guard; `/me`), Redis-published lead events, public form + webhook intake (202, raw event stored first, JSON or urlencoded, alias/JSON-path field mapping, open CORS for embedded forms), `Idempotency-Key` (incl. concurrent duplicates), Redis fixed-window limiter per source key + IP, intake processor with atomic dedup (advisory locks on email + domain/name keys, gap-filling merge, `DUPLICATE_MERGED`), CSV preview + background import with per-row errors (file handed to the worker via the database).
 - Verified: 60 tests (16 new: intake flows through a real in-process BullMQ worker, idempotency races, 20-way concurrent duplicate burst → 1 lead, CSV row errors, roles, rate limit).
 - Next: Phase 4 — enrichment and LLM scoring.
+
+## Phase 4 — Enrichment & scoring (2026-10-17)
+- Done: `EnrichmentProvider` (mock directory + heuristics; optional LLM-over-homepage with an SSRF-guarded fetch), `LlmProvider` (OpenAI via HTTP JSON mode, Anthropic via the official SDK with low effort + server-side refusal fallbacks, deterministic mock with fault injection), versioned scoring prompt with untrusted-input fencing, scorer with strict Zod validation, 2 repair retries, rule-based fallback and a ScoreAttempt row per attempt; enrich and score processors (idempotent, chain to routing).
+- Verified: 86 tests (scripted-LLM unit tests for repair/fallback/errors/strict keys, SSRF guard, fault buckets; e2e intake → enrich → score through the real worker incl. repaired and fallback leads).
+- Not verified: live OpenAI/Anthropic calls (no keys here); request shapes follow the official docs/SDK.
+- Next: Phase 5 — transactional routing engine and SLA.

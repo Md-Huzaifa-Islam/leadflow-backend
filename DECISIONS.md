@@ -21,3 +21,8 @@ One line per decision, with the reason.
 - CSV uploads are stored in the database (`csv_imports.content`, cleared after processing) because the API and workers run in different containers; files are capped at 5 MB / 10,000 rows.
 - CSV rows go through the normal intake pipeline (raw event + intake job), so imported leads are deduplicated, enriched, scored and routed like any other lead.
 - The web app authenticates with an httpOnly `lf_session` cookie; cookie-authenticated writes must send `X-Requested-With` (a cross-site form can't), which blocks CSRF. API clients can use the Bearer token from `/auth/login`.
+- Claude is called through the official `@anthropic-ai/sdk` (default model `claude-opus-5-5`, configurable via `ANTHROPIC_MODEL`) with `output_config.effort: "low"` for this short classification, and server-side refusal fallbacks (`fallbacks: "default"`) so a policy decline doesn't fail the job. `temperature` is not sent (rejected by current Claude models). OpenAI is called over HTTP with JSON mode.
+- The scoring contract is enforced by our own strict Zod schema plus repair prompts rather than provider-specific structured-output features, so the same repair/fallback path covers every provider (and is what the spec asks to demonstrate).
+- The mock LLM injects deterministic faults by email hash (~10% malformed once, ~4% always) so repair and fallback are visible in demos; `MOCK_LLM_FAULTS=false` turns it off.
+- Homepage fetching for LLM enrichment is SSRF-guarded (HTTPS only, all resolved IPs must be public, no redirects, 5 s timeout, 200 KB cap) because the domain comes from an untrusted email address.
+- Enrichment never overwrites values the lead supplied (company name, country).
