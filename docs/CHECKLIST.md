@@ -42,9 +42,10 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] `docs/load-test-report.md` with throughput and p50/p95 latency
 
 ### Phase 7 — CRM API
-- [ ] Leads list (filters, search, saved views), detail, patch, bulk, activities, reassign, rescore
-- [ ] Routing rules CRUD/reorder/simulate, scoring profile, users, teams, sources, webhooks
-- [ ] Analytics overview, SSE stream, tests
+- [x] Leads list (filters, search, saved views), detail, patch, bulk, activities, reassign, rescore
+- [x] Routing rules CRUD/reorder/simulate, scoring profile, users, teams, sources, webhooks
+- [x] Analytics overview, SSE stream, tests
+- [x] `pnpm simulate` (a realistic lead every 2 s)
 
 ### Phase 8 — Integrations
 - [ ] `CrmSyncProvider` (HubSpot + mock), push on change, pull every 10 min, mock HubSpot data
@@ -52,13 +53,13 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [ ] n8n example workflow JSON
 
 ### Ops
-- [ ] Queue stats, failed jobs + retry, intake events + replay
+- [x] Queue stats, failed jobs + retry, intake events + replay
 
 ## Acceptance (spec §13, backend items)
 - [ ] Runs with `docker compose up` + `pnpm seed`, no API keys
 - [x] Load test: 10,000 leads, 0 double assignments, 0 lost, capacity respected
 - [x] Every assignment has a readable explanation
-- [ ] Simulator returns correct rule and rep
+- [x] Simulator returns correct rule and rep
 - [ ] Invalid LLM output repaired or falls back; attempts visible
-- [ ] Failed jobs visible and retryable
+- [x] Failed jobs visible and retryable (API)
 - [ ] CI green; README complete

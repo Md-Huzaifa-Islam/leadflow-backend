@@ -21,7 +21,7 @@ export interface RouteOptions {
 }
 
 export type RouteResult =
-  | { status: 'assigned'; userId: string; userName: string; ruleId: string; assignmentId: string; explanation: string; latencyMs: number }
+  | { status: 'assigned'; userId: string; userName: string; ruleId: string | null; assignmentId: string; explanation: string; latencyMs: number }
   | { status: 'unassigned'; reason: string; ruleId?: string }
   | { status: 'no_alternative'; reason: string }
   | { status: 'already_assigned'; userId: string | null }
@@ -84,6 +84,50 @@ export class AssignmentService {
       // Cursor busy: a tiny jittered pause, then try again (blocking after a few tries).
       await sleep(1 + Math.random() * 3);
     }
+  }
+
+  /**
+   * Manual assignment to a specific rep (manager action, bulk reassign). Same guarantees as
+   * routing: the lead row is locked, capacity is reserved with a conditional update, and the
+   * previous owner's counter and assignment are released in the same transaction.
+   */
+  async assignTo(leadId: string, userId: string, opts: { actorId?: string | null; actorName?: string; now?: Date } = {}): Promise<RouteResult> {
+    const now = opts.now ?? new Date();
+    const result = await this.prisma.$transaction(async (tx): Promise<RouteResult> => {
+      const [lead] = await tx.$queryRaw<Array<{ id: string; owner_id: string | null; status: string; created_at: Date }>>`
+        SELECT id, owner_id, status, created_at FROM leads WHERE id = ${leadId}::uuid FOR UPDATE`;
+      if (!lead) return { status: 'skipped', reason: 'Lead not found' };
+      if (lead.status === 'CLOSED') return { status: 'skipped', reason: 'Lead is closed' };
+      if (lead.owner_id === userId) return { status: 'already_assigned', userId };
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true, name: true, active: true } });
+      if (!user?.active) return { status: 'skipped', reason: 'Rep not found or inactive' };
+
+      const reserved = await tx.$executeRaw`
+        UPDATE users SET open_lead_count = open_lead_count + 1
+        WHERE id = ${userId}::uuid AND active AND open_lead_count < max_open_leads`;
+      if (reserved !== 1) return { status: 'no_alternative', reason: `${user.name} is at capacity` };
+
+      if (lead.owner_id) {
+        await tx.assignment.updateMany({ where: { leadId, active: true }, data: { active: false, endedAt: now } });
+        await tx.$executeRaw`UPDATE users SET open_lead_count = open_lead_count - 1 WHERE id = ${lead.owner_id}::uuid AND open_lead_count > 0`;
+      }
+      await tx.lead.update({ where: { id: leadId }, data: { ownerId: userId, status: 'ASSIGNED', assignedAt: now, unassignedReason: null } });
+      const explanation = `Manually assigned${opts.actorName ? ` by ${opts.actorName}` : ''} → ${user.name}`;
+      const latencyMs = Math.max(0, now.getTime() - lead.created_at.getTime());
+      const assignment = await tx.assignment.create({ data: { leadId, userId, explanation, latencyMs, createdAt: now } });
+      await tx.activity.create({
+        data: {
+          leadId,
+          actorId: opts.actorId ?? null,
+          type: lead.owner_id ? 'REASSIGNED' : 'ASSIGNED',
+          payload: { userId, repName: user.name, explanation, previousOwnerId: lead.owner_id ?? undefined, manual: true },
+          createdAt: now,
+        },
+      });
+      return { status: 'assigned', userId, userName: user.name, ruleId: null, assignmentId: assignment.id, explanation, latencyMs };
+    });
+    await this.afterCommit(leadId, result, {});
+    return result;
   }
 
   /** Runs the routing rules against a lead without changing anything (the UI simulator). */

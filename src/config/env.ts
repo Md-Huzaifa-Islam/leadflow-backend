@@ -17,6 +17,8 @@ const envSchema = z.object({
   COOKIE_SECURE: bool.default('false'),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   APP_URL: z.string().url().default('http://localhost:3000'),
+  /** Public base URL of this API (form embed snippets, webhook endpoints shown in the UI). */
+  PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),
   TRUST_PROXY: bool.default('true'),
 
   /** Public intake limit per source key + IP. */

@@ -31,3 +31,10 @@ One line per decision, with the reason.
 - Unassigned leads are retried every minute by a repeatable sweep job; an activity is logged only when the reason changes.
 - SLA reassignment keeps the current owner (and records the breach) when no other rep is available, rather than pushing a HOT lead into the unassigned queue.
 - Manual and SLA reassignments enforce capacity like automatic ones.
+- Closing a lead (WON/LOST) keeps its owner and active assignment (history) but releases the capacity slot; reopening re-reserves the slot with the same conditional update and fails with 409 when the owner is full, so capacity is never exceeded by a reopen.
+- Stage changes, manual assignment and reassignment lock the lead row (`FOR UPDATE`), so they serialise with the routing engine's conditional claims.
+- A logged call or email (or any stage past NEW) sets `firstContactedAt`, which drives speed-to-lead and the HOT SLA; notes don't count as contact.
+- Users are deactivated, never deleted, so assignment history and analytics stay intact. Intake sources with events are deactivated instead of deleted so they stay replayable.
+- SSE events carry ids and display fields only and go to every signed-in user; clients refetch through the normal (role-filtered) endpoints, so reps never see leads they couldn't query.
+- Replaying an intake event clears its result and reprocesses it with the source's current field map; dedup merges it if the lead already exists, so replay never duplicates leads.
+- Webhook secrets are returned only on creation or rotation; listings show a short hint.
