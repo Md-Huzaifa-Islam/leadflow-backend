@@ -9,3 +9,8 @@
 - Done: Prisma schema (spec §5 plus `User.openLeadCount`, `RotationCursor.state`, `CsvImport`, `MockCrmContact`, `SavedView`, `Setting`), guarantee migration (partial unique index `assignments_one_active_per_lead`, non-negative counter CHECK, owner/status CHECK), pure domain logic (email normalizer, rule evaluator + describer, 50-company enrichment directory + heuristics, strict score schema + rule-based scorer, 4 strategies + working hours), seed producing 300 leads through that same logic.
 - Verified: 44 unit tests; seed invariants checked in SQL (counters = actual open leads, all under capacity, no lead with two active assignments, all 5 rules/4 strategies used, readable explanations).
 - Next: Phase 3 — intake endpoints, dedup, idempotency, CSV import.
+
+## Phase 3 — Intake (2026-10-17)
+- Done: auth (login → httpOnly session cookie or Bearer; CSRF header check for cookie writes; role guard; `/me`), Redis-published lead events, public form + webhook intake (202, raw event stored first, JSON or urlencoded, alias/JSON-path field mapping, open CORS for embedded forms), `Idempotency-Key` (incl. concurrent duplicates), Redis fixed-window limiter per source key + IP, intake processor with atomic dedup (advisory locks on email + domain/name keys, gap-filling merge, `DUPLICATE_MERGED`), CSV preview + background import with per-row errors (file handed to the worker via the database).
+- Verified: 60 tests (16 new: intake flows through a real in-process BullMQ worker, idempotency races, 20-way concurrent duplicate burst → 1 lead, CSV row errors, roles, rate limit).
+- Next: Phase 4 — enrichment and LLM scoring.

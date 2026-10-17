@@ -16,3 +16,8 @@ One line per decision, with the reason.
 - TERRITORY falls back to round robin within the team when the territory owner is unavailable, rather than leaving the lead unassigned.
 - Seeded reps work 06:00–22:00 local every day, so the live demo routes leads whatever time it is run.
 - Dedup uses a unique `email_normalized` (Gmail dots/+tags stripped) plus a domain + first/last-name match.
+- Intake validates mapped fields synchronously (422 with issues for bad submissions) but always stores the raw event first, so failures are visible and replayable in ops.
+- The intake rate limit is a Redis fixed window per source key + IP, so it holds across API replicas (the in-memory throttler is only used for login).
+- CSV uploads are stored in the database (`csv_imports.content`, cleared after processing) because the API and workers run in different containers; files are capped at 5 MB / 10,000 rows.
+- CSV rows go through the normal intake pipeline (raw event + intake job), so imported leads are deduplicated, enriched, scored and routed like any other lead.
+- The web app authenticates with an httpOnly `lf_session` cookie; cookie-authenticated writes must send `X-Requested-With` (a cross-site form can't), which blocks CSRF. API clients can use the Bearer token from `/auth/login`.

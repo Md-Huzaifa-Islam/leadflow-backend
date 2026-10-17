@@ -15,11 +15,11 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 - [x] Seed: admin, manager, 6 reps, EU/US teams, 5 rules (all strategies), 300 historical leads
 
 ### Phase 3 — Intake
-- [ ] `POST /intake/form/:key`, `POST /intake/webhook/:key` (field map), 202 + async
-- [ ] `Idempotency-Key`, IntakeEvent stored raw, rate limit 60/min per source+IP
-- [ ] CSV import job with per-row error report
-- [ ] Dedup (normalized email incl. Gmail +tags, then domain + name) → `DUPLICATE_MERGED`
-- [ ] Tests
+- [x] `POST /intake/form/:key`, `POST /intake/webhook/:key` (field map), 202 + async
+- [x] `Idempotency-Key`, IntakeEvent stored raw, rate limit 60/min per source+IP
+- [x] CSV import job with per-row error report
+- [x] Dedup (normalized email incl. Gmail +tags, then domain + name) → `DUPLICATE_MERGED`
+- [x] Tests
 
 ### Phase 4 — Enrichment & scoring
 - [ ] Enrichment (mock lookup of ~50 domains + heuristics; optional LLM over homepage)

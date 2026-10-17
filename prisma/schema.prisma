@@ -342,6 +342,9 @@ model CsvImport {
   id          String       @id @default(uuid()) @db.Uuid
   sourceId    String       @map("source_id") @db.Uuid
   filename    String
+  /// Uploaded file, kept only until the import job has processed it (API and workers
+  /// run in different containers, so the database is the shared hand-off).
+  content     Bytes?
   /// Column → lead field mapping chosen in the UI.
   mapping     Json
   status      ImportStatus @default(PENDING)

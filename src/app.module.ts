@@ -4,10 +4,13 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
+import { AuthModule } from './auth/auth.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
 import { env } from './config/env';
+import { EventsModule } from './events/events.module';
 import { HealthController } from './health/health.controller';
+import { IntakeModule } from './intake/intake.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueuesModule } from './queues/queues.module';
 import { RedisModule } from './redis/redis.module';
@@ -39,6 +42,9 @@ export const loggerModule = (service: string) =>
     PrismaModule,
     RedisModule,
     QueuesModule,
+    EventsModule,
+    AuthModule,
+    IntakeModule,
   ],
   controllers: [HealthController],
   providers: [
