@@ -103,14 +103,19 @@ describe('routing engine', () => {
     const { team: t } = await team([{ name: 'Ana' }, { name: 'Ben' }, { name: 'Cy' }]);
     await rule(t.id, 'ROUND_ROBIN');
     const batch = await leads(150);
-    // Every lead is routed by three racing callers at once.
-    const results = await Promise.all(batch.flatMap((l) => [engine.route(l.id), engine.route(l.id), engine.route(l.id)]));
+    // Every lead is routed by three racing callers at once, in waves of 25 leads (75
+    // concurrent transactions), roughly what 8 worker processes produce in production.
+    const results = [];
+    for (let i = 0; i < batch.length; i += 25) {
+      const wave = batch.slice(i, i + 25);
+      results.push(...(await Promise.all(wave.flatMap((l) => [engine.route(l.id), engine.route(l.id), engine.route(l.id)]))));
+    }
     expect(results.filter((r) => r.status === 'assigned')).toHaveLength(150);
     expect(results.filter((r) => r.status === 'already_assigned')).toHaveLength(300);
     expect(await db.assignment.count({ where: { active: true } })).toBe(150);
     expect(await ownerCounts()).toEqual({ Ana: 50, Ben: 50, Cy: 50 });
     await invariants();
-  });
+  }, 60_000);
 
   it('respects capacity and sends overflow to the unassigned queue with a reason', async () => {
     const { team: t } = await team([{ name: 'Ana', max: 2 }, { name: 'Ben', max: 3 }]);

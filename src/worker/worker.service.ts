@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { Worker } from 'bullmq';
 import { hostname } from 'node:os';
 import { ENV, type Env } from '../config/env';
@@ -9,7 +9,7 @@ export const HEARTBEAT_TTL_SECONDS = 30;
 
 /** Runs one BullMQ Worker per registered processor and publishes a liveness heartbeat. */
 @Injectable()
-export class WorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class WorkerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Worker');
   private readonly workers: Worker[] = [];
   private heartbeat?: NodeJS.Timeout;
@@ -41,9 +41,13 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     this.logger.log({ queues: this.processors.map((p) => p.queue), workerId: this.id }, 'Worker started');
   }
 
-  async onApplicationShutdown() {
+  /**
+   * Shutdown order matters: workers drain here (`onModuleDestroy`), before Redis and
+   * Prisma close their connections in `onApplicationShutdown`. close() waits for
+   * in-flight jobs, so a rolling restart doesn't abandon work.
+   */
+  async onModuleDestroy() {
     if (this.heartbeat) clearInterval(this.heartbeat);
-    // close() waits for in-flight jobs, so a rolling restart doesn't abandon work.
     await Promise.allSettled(this.workers.map((w) => w.close()));
     await this.redis.client.del(this.redis.key('worker', this.id)).catch(() => undefined);
   }

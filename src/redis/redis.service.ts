@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import IORedis, { type Redis } from 'ioredis';
 import { ENV, type Env } from '../config/env';
 
@@ -7,7 +7,7 @@ import { ENV, type Env } from '../config/env';
  * connections; pub/sub needs a dedicated subscriber connection.
  */
 @Injectable()
-export class RedisService implements OnModuleDestroy {
+export class RedisService implements OnApplicationShutdown {
   private readonly logger = new Logger(RedisService.name);
   readonly client: Redis;
   private readonly extra: Redis[] = [];
@@ -29,7 +29,11 @@ export class RedisService implements OnModuleDestroy {
     return [this.env.QUEUE_PREFIX, ...parts].join(':');
   }
 
-  async onModuleDestroy() {
+  /**
+   * Runs after every `onModuleDestroy` hook, so workers and queues (which close in
+   * `onModuleDestroy`) can drain in-flight jobs over still-open connections first.
+   */
+  async onApplicationShutdown() {
     await Promise.allSettled([this.client, ...this.extra].map((c) => c.quit()));
   }
 }
