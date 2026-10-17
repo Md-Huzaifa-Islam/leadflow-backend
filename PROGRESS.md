@@ -20,3 +20,8 @@
 - Verified: 86 tests (scripted-LLM unit tests for repair/fallback/errors/strict keys, SSRF guard, fault buckets; e2e intake → enrich → score through the real worker incl. repaired and fallback leads).
 - Not verified: live OpenAI/Anthropic calls (no keys here); request shapes follow the official docs/SDK.
 - Next: Phase 5 — transactional routing engine and SLA.
+
+## Phase 5 — Routing engine (2026-10-17)
+- Done: transactional `AssignmentService` (cursor `FOR UPDATE SKIP LOCKED` with jittered retry then blocking fallback, conditional capacity reservation, conditional owner claim, partial unique index backstop, cursor/state update, explanation), unassigned queue with reasons + live alert + 1-minute sweeper, reassignment mode, rule simulator, HOT-lead SLA check (delayed job → breach activity, live event, reassignment or keep owner when no alternative).
+- Verified: 102 tests; routing suite (16) incl. 150 leads × 3 concurrent routers → 150 assignments, 0 doubles, exact 50/50/50 rotation, counters equal actual open leads; capacity overflow; weighted 30/10; territory fallback; working hours; SLA with fake timers.
+- Next: Phase 6 — 10,000-lead load test.

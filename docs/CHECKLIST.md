@@ -29,12 +29,12 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done & verified · `[!]` blo
 
 ### Phase 5 — Routing engine
 - [x] Rule evaluator (AND/OR groups, operators)
-- [~] Strategies: ROUND_ROBIN, WEIGHTED, LEAST_LOADED, TERRITORY (pure functions + tests done; transactional wiring in phase 5)
-- [ ] Rep constraints: active, capacity, working hours + timezone
-- [ ] Transactional assignment: cursor `FOR UPDATE SKIP LOCKED`, conditional owner update, partial unique index
-- [ ] Unassigned queue + alert, readable explanation
-- [ ] SLA: HOT lead not contacted in X min → reassign + notify manager
-- [ ] Unit tests
+- [x] Strategies: ROUND_ROBIN, WEIGHTED, LEAST_LOADED, TERRITORY
+- [x] Rep constraints: active, capacity, working hours + timezone
+- [x] Transactional assignment: cursor `FOR UPDATE SKIP LOCKED`, conditional owner update, partial unique index
+- [x] Unassigned queue + alert, readable explanation
+- [x] SLA: HOT lead not contacted in X min → reassign + notify manager
+- [x] Unit tests
 
 ### Phase 6 — Load test
 - [ ] 10,000 leads, 4 workers, 50 concurrency

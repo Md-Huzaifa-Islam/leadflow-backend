@@ -40,7 +40,7 @@ describe('pipeline: intake → enrich → score', () => {
     expect(lead.scoreReasons).toHaveLength(3);
     expect(lead.nextAction).toBeTruthy();
     const types = (await db.activity.findMany({ where: { leadId: lead.id }, orderBy: { createdAt: 'asc' } })).map((a) => a.type);
-    expect(types).toEqual(['CREATED', 'ENRICHED', 'SCORED']);
+    expect(types.slice(0, 3)).toEqual(['CREATED', 'ENRICHED', 'SCORED']);
     const attempts = await db.scoreAttempt.findMany({ where: { leadId: lead.id } });
     expect(attempts).toEqual([expect.objectContaining({ attempt: 1, valid: true, provider: 'mock', promptVersion: 'v1' })]);
   });

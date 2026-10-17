@@ -26,3 +26,8 @@ One line per decision, with the reason.
 - The mock LLM injects deterministic faults by email hash (~10% malformed once, ~4% always) so repair and fallback are visible in demos; `MOCK_LLM_FAULTS=false` turns it off.
 - Homepage fetching for LLM enrichment is SSRF-guarded (HTTPS only, all resolved IPs must be public, no redirects, 5 s timeout, 200 KB cap) because the domain comes from an untrusted email address.
 - Enrichment never overwrites values the lead supplied (company name, country).
+- When the team cursor is locked (`SKIP LOCKED` returns no row), the worker retries with a short jittered backoff instead of blocking; after 60 tries it falls back to a blocking `FOR UPDATE` so a lead can never starve.
+- Rotation order is alphabetical by rep name (id tie-break), so explanations and demos are predictable.
+- Unassigned leads are retried every minute by a repeatable sweep job; an activity is logged only when the reason changes.
+- SLA reassignment keeps the current owner (and records the breach) when no other rep is available, rather than pushing a HOT lead into the unassigned queue.
+- Manual and SLA reassignments enforce capacity like automatic ones.

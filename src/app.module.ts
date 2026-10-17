@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
 import { LlmModule } from './llm/llm.module';
+import { RoutingModule } from './routing/routing.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { env } from './config/env';
 import { EventsModule } from './events/events.module';
@@ -49,6 +50,7 @@ export const loggerModule = (service: string) =>
     IntakeModule,
     LlmModule,
     ScoringModule,
+    RoutingModule,
   ],
   controllers: [HealthController],
   providers: [

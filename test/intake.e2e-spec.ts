@@ -30,7 +30,7 @@ describe('intake', () => {
       expect(event.rawPayload).toMatchObject({ email: 'Ada@NorthwindSoftware.io', first_name: 'Ada' });
 
       const lead = await leadFor('ada@northwindsoftware.io');
-      expect(lead).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace', companyName: 'Northwind', domain: 'northwindsoftware.io', status: 'NEW', source: 'website', correlationId: res.body.correlationId });
+      expect(lead).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace', companyName: 'Northwind', domain: 'northwindsoftware.io', source: 'website', correlationId: res.body.correlationId });
       await waitFor(async () => (await db.intakeEvent.findUnique({ where: { id: event.id } }))?.status === 'PROCESSED');
       expect(await db.activity.count({ where: { leadId: lead.id, type: 'CREATED' } })).toBe(1);
     });

@@ -19,15 +19,20 @@ export interface Pick {
   reason: (chosen: Candidate) => string;
 }
 
-/** Stable ordering so rotation is deterministic regardless of query order. */
-export const byId = (a: Candidate, b: Candidate) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** Stable, human-readable rotation order (by name, id as tie-breaker), independent of query order. */
+export const byId = (a: Candidate, b: Candidate) =>
+  a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 export function roundRobin(candidates: Candidate[], lastAssignedUserId: string | null): Pick {
   const sorted = [...candidates].sort(byId);
   const lastIndex = lastAssignedUserId ? sorted.findIndex((c) => c.id === lastAssignedUserId) : -1;
-  // If the last rep is no longer eligible, continue from where they would have been.
+  // If the last rep is no longer eligible, continue with the next one in id order after them.
   const start =
-    lastIndex >= 0 ? lastIndex + 1 : lastAssignedUserId ? sorted.findIndex((c) => c.id > lastAssignedUserId) : 0;
+    lastIndex >= 0
+      ? lastIndex + 1
+      : lastAssignedUserId
+        ? sorted.findIndex((c) => c.id > lastAssignedUserId)
+        : 0;
   const offset = start < 0 ? 0 : start % Math.max(sorted.length, 1);
   const order = [...sorted.slice(offset), ...sorted.slice(0, offset)];
   return { order, reason: (c) => `Round robin → ${c.name} (next in rotation)` };
