@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { ENV, type Env } from '../config/env';
+import { isPublicAddress } from '../enrichment/safe-fetch';
 import type { LeadEvent } from '../events/events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { QUEUES } from '../queues/queue-names';
@@ -80,6 +82,16 @@ export class WebhookDeliveryService {
       return { skipped: 'endpoint disabled' };
     }
 
+    // Endpoint URLs are admin input: refuse private/loopback targets (other containers,
+    // the Docker host) so a webhook cannot be used to probe the internal network.
+    if (!this.env.WEBHOOK_ALLOW_PRIVATE_URLS && !(await resolvesToPublic(delivery.endpoint.url))) {
+      await this.prisma.webhookDelivery.update({
+        where: { id: deliveryId },
+        data: { attempts: { increment: 1 }, status: 'FAILED', lastError: 'Endpoint must resolve to a public address' },
+      });
+      return { skipped: 'private address' };
+    }
+
     const body = JSON.stringify(delivery.payload);
     const { header } = signWebhook(delivery.endpoint.secret, body);
     let status: number | null = null;
@@ -121,4 +133,16 @@ export class WebhookDeliveryService {
     }
     return { status };
   }
+}
+
+/** True when every address the URL's host resolves to is public. */
+export async function resolvesToPublic(url: string): Promise<boolean> {
+  let host: string;
+  try {
+    host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+  } catch {
+    return false;
+  }
+  const addresses = await lookup(host, { all: true }).catch(() => []);
+  return addresses.length > 0 && addresses.every((a) => isPublicAddress(a.address));
 }

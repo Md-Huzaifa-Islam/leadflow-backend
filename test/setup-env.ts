@@ -9,3 +9,4 @@ process.env.LOGIN_RATE_LIMIT_PER_MINUTE ??= '1000';
 process.env.INTAKE_RATE_LIMIT_PER_MINUTE ??= '100000';
 process.env.LLM_PROVIDER ??= 'mock';
 process.env.CRM_PROVIDER ??= 'mock';
+process.env.WEBHOOK_ALLOW_PRIVATE_URLS ??= 'true';

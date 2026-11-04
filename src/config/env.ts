@@ -35,6 +35,8 @@ const envSchema = z.object({
   /** Outbound webhooks: attempts per delivery and the first retry delay (doubles each time). */
   WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
   WEBHOOK_BACKOFF_MS: z.coerce.number().int().min(10).default(10_000),
+  /** Allow webhook endpoints on private/loopback addresses (tests, local receivers). Off in production: SSRF guard. */
+  WEBHOOK_ALLOW_PRIVATE_URLS: bool.default('false'),
 
   LLM_PROVIDER: z.enum(['mock', 'openai', 'anthropic']).optional(),
   OPENAI_API_KEY: z.string().optional(),
