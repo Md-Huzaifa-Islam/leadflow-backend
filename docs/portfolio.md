@@ -7,6 +7,12 @@ accounts, keys or recordings and are filled in later.
 
 LeadFlow: AI Lead Scoring & Routing CRM | Next.js, NestJS, PostgreSQL, BullMQ, OpenAI, HubSpot
 
+## Live demo
+
+**https://leadflow.huzaifaswe.com** (password `Demo1234!` for every account): `admin@leadflow.dev`, `manager@leadflow.dev`, `rep1@leadflow.dev` … `rep6@leadflow.dev`.
+
+Runs on the owner's VPS with seeded demo data and mock providers (no real SMS, email, payments or LLM calls).
+
 ## Case study
 
 **Problem.** Sales teams lose revenue when inbound leads sit unassigned, go to the wrong rep,
@@ -38,7 +44,7 @@ explanation. Source: [`load-test-report.md`](load-test-report.md) (2026-10-17).
 
 | Item | Where it goes | Status |
 |---|---|---|
-| Live demo URL | here + both READMEs | TODO (owner) |
+| Live demo URL | here | Done (2026-11-06): https://leadflow.huzaifaswe.com |
 | Hero GIF of leads arriving live | `leadflow-frontend/docs/hero.gif`, top of both READMEs | TODO (owner) |
 | Loom video URL | here + Upwork | TODO (owner) |
 | OpenAI or Anthropic API key | backend `.env`: `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` (mock scorer used until then) | TODO (owner) |
