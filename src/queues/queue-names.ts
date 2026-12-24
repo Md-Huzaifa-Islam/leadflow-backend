@@ -8,6 +8,7 @@ export const QUEUES = {
   IMPORT: 'import',
   CRM_SYNC: 'crm-sync',
   WEBHOOKS: 'webhooks',
+  FOLLOWUP: 'followup',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 export const ALL_QUEUES = Object.values(QUEUES);

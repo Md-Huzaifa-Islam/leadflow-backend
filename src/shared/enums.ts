@@ -17,5 +17,5 @@ export type Strategy = (typeof STRATEGIES)[number];
 export const SIZE_BANDS = ['1-10', '11-50', '51-200', '201-1000', '1000+'] as const;
 export type SizeBand = (typeof SIZE_BANDS)[number];
 
-export const WEBHOOK_EVENTS = ['lead.created', 'lead.assigned', 'lead.status_changed'] as const;
+export const WEBHOOK_EVENTS = ['lead.created', 'lead.assigned', 'lead.status_changed', 'lead.replied', 'lead.meeting_booked', 'lead.opted_out'] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
