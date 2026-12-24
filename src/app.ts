@@ -40,7 +40,8 @@ export function configureApp(app: NestExpressApplication): INestApplication {
 }
 
 export async function createApp(): Promise<NestExpressApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // rawBody: provider webhooks (Cal.com) are verified against the exact bytes they signed.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true });
   configureApp(app);
   return app;
 }

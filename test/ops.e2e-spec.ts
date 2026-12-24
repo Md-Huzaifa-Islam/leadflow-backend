@@ -30,7 +30,7 @@ describe('ops and live stream', () => {
   it('reports queue counts and is limited to managers and admins', async () => {
     await request(server).get('/api/v1/ops/queues').set(as(rep)).expect(403);
     const res = await request(server).get('/api/v1/ops/queues').set(as(manager)).expect(200);
-    expect(res.body.queues.map((q: { name: string }) => q.name)).toEqual(['intake', 'enrich', 'score', 'route', 'sla', 'import', 'crm-sync', 'webhooks']);
+    expect(res.body.queues.map((q: { name: string }) => q.name)).toEqual(['intake', 'enrich', 'score', 'route', 'sla', 'import', 'crm-sync', 'webhooks', 'followup']);
     expect(res.body.queues[0].counts).toMatchObject({ waiting: expect.any(Number), active: expect.any(Number), failed: expect.any(Number) });
   });
 

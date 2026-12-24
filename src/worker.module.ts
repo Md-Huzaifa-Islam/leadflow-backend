@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { loggerModule } from './app.module';
 import { ConfigModule } from './config/config.module';
 import { CrmSyncProcessor } from './crm/crm-sync.processor';
+import { FollowupModule } from './followup/followup.module';
+import { FollowupProcessor } from './followup/followup.processor';
+import { MessagingModule } from './messaging/messaging.module';
 import { CrmModule } from './crm/crm.module';
 import { LlmModule } from './llm/llm.module';
 import { RoutingModule } from './routing/routing.module';
@@ -24,11 +27,11 @@ import { WorkerService } from './worker/worker.service';
 
 /** The background worker process: same codebase as the API, no HTTP server. */
 @Module({
-  imports: [ConfigModule, loggerModule('leadflow-worker'), PrismaModule, RedisModule, QueuesModule, EventsModule, IntakeModule, LlmModule, ScoringModule, RoutingModule, CrmModule, WebhooksModule],
+  imports: [ConfigModule, loggerModule('leadflow-worker'), PrismaModule, RedisModule, QueuesModule, EventsModule, IntakeModule, LlmModule, ScoringModule, RoutingModule, CrmModule, WebhooksModule, MessagingModule, FollowupModule],
   providers: [
     {
       provide: PROCESSORS,
-      inject: [IntakeProcessor, ImportProcessor, EnrichProcessor, ScoreProcessor, RouteProcessor, SlaProcessor, CrmSyncProcessor, WebhookProcessor],
+      inject: [IntakeProcessor, ImportProcessor, EnrichProcessor, ScoreProcessor, RouteProcessor, SlaProcessor, CrmSyncProcessor, WebhookProcessor, FollowupProcessor],
       useFactory: (...processors: Processor[]) => processors,
     },
     WorkerService,
