@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Lead, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { companyDomain, normalizeEmail, normalizeName, type LeadInput } from '../shared';
+import { companyDomain, normalizeEmail, normalizeName, normalizePhone, type LeadInput } from '../shared';
 
 export interface UpsertResult {
   lead: Lead;
@@ -52,6 +52,12 @@ export class DedupService {
         // Fill gaps only; never overwrite what sales already has.
         const patch: Prisma.LeadUpdateInput = {};
         for (const f of MERGEABLE) if (!existing[f] && input[f]) (patch as Record<string, unknown>)[f] = input[f];
+        if (patch.phone || patch.country) {
+          const e164 = normalizePhone((patch.phone as string | undefined) ?? existing.phone, (patch.country as string | undefined) ?? existing.country);
+          if (e164 && !existing.phoneE164) patch.phoneE164 = e164;
+        }
+        // Consent can be given on a later form; it is never withdrawn by one (only by STOP).
+        if (input.messagingConsent && !existing.messagingConsent) patch.messagingConsent = true;
         const lead = Object.keys(patch).length ? await tx.lead.update({ where: { id: existing.id }, data: patch }) : existing;
         await tx.activity.create({
           data: {
@@ -70,6 +76,8 @@ export class DedupService {
           firstName: input.firstName,
           lastName: input.lastName,
           phone: input.phone,
+          phoneE164: normalizePhone(input.phone, input.country),
+          messagingConsent: input.messagingConsent,
           title: input.title,
           companyName: input.companyName,
           message: input.message,

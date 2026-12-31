@@ -10,3 +10,6 @@ process.env.INTAKE_RATE_LIMIT_PER_MINUTE ??= '100000';
 process.env.LLM_PROVIDER ??= 'mock';
 process.env.CRM_PROVIDER ??= 'mock';
 process.env.WEBHOOK_ALLOW_PRIVATE_URLS ??= 'true';
+process.env.TWILIO_AUTH_TOKEN ??= 'twilio-test-token';
+process.env.CALCOM_WEBHOOK_SECRET ??= 'cal-test-secret';
+process.env.APP_URL ??= 'http://localhost:3000';

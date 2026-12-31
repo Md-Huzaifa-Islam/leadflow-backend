@@ -18,6 +18,7 @@ const ALIASES: Record<MappableField, string[]> = {
   companyName: ['companyName', 'company', 'company_name', 'organization'],
   message: ['message', 'comments', 'notes', 'description'],
   country: ['country', 'country_code', 'countryCode'],
+  messagingConsent: ['messagingConsent', 'messaging_consent', 'sms_consent', 'smsConsent', 'whatsapp_consent', 'whatsappConsent', 'consent'],
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? undefined : typeof v === 'object' ? undefined : String(v));

@@ -64,6 +64,45 @@ enum ActivityType {
   CALL
   EMAIL
   CRM_SYNCED
+  MESSAGE_SENT
+  MESSAGE_RECEIVED
+  OPTED_OUT
+  MEETING_BOOKED
+  FOLLOWUP_STOPPED
+}
+
+enum Channel {
+  SMS
+  WHATSAPP
+}
+
+enum MessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RECEIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  REPLIED
+  BOOKED
+  COMPLETED
+  STOPPED
+  OPTED_OUT
+  FAILED
+}
+
+enum MeetingStatus {
+  BOOKED
+  CANCELLED
 }
 
 enum IntakeStatus {
@@ -111,6 +150,7 @@ model User {
   assignments Assignment[]
   activities  Activity[]
   savedViews  SavedView[]
+  meetings    Meeting[]
 
   @@map("users")
 }
@@ -159,6 +199,13 @@ model Lead {
   firstName        String?    @map("first_name")
   lastName         String?    @map("last_name")
   phone            String?
+  /// `phone` in E.164 (+4915112345678), used to send messages and to match replies.
+  phoneE164        String?    @map("phone_e164")
+  /// The lead agreed to be contacted by SMS / WhatsApp (from the intake payload).
+  messagingConsent Boolean    @default(false) @map("messaging_consent")
+  optedOutAt       DateTime?  @map("opted_out_at")
+  /// Last message from the lead: WhatsApp allows free text for 24 h after it.
+  lastInboundAt    DateTime?  @map("last_inbound_at")
   title            String?
   companyName      String?    @map("company_name")
   domain           String?
@@ -194,8 +241,12 @@ model Lead {
   scoreAttempts ScoreAttempt[]
   intakeEvents  IntakeEvent[]
   crmSyncLogs   CrmSyncLog[]
+  enrollments   Enrollment[]
+  messages      Message[]
+  meetings      Meeting[]
 
   @@index([ownerId, status])
+  @@index([phoneE164])
   @@index([status, createdAt])
   @@index([createdAt])
   @@index([domain])
@@ -446,4 +497,99 @@ model Setting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("settings")
+}
+
+/// A follow-up sequence: steps sent by SMS or WhatsApp until the lead replies, books or opts out.
+model Sequence {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  channel   Channel  @default(SMS)
+  /// Leads of these tiers are enrolled automatically after routing.
+  tiers     Tier[]
+  /// [{ delayMinutes, mode: "ai" | "template", text, whatsappContentSid? }]
+  steps     Json
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  enrollments Enrollment[]
+
+  @@map("sequences")
+}
+
+/// A lead going through a sequence. A partial unique index allows one ACTIVE enrolment per lead.
+model Enrollment {
+  id           String           @id @default(uuid()) @db.Uuid
+  leadId       String           @map("lead_id") @db.Uuid
+  sequenceId   String           @map("sequence_id") @db.Uuid
+  status       EnrollmentStatus @default(ACTIVE)
+  /// Index of the next step to send.
+  currentStep  Int              @default(0) @map("current_step")
+  nextRunAt    DateTime?        @map("next_run_at")
+  stopReason   String?          @map("stop_reason")
+  /// Secret part of the booking link sent to the lead.
+  bookingToken String           @unique @map("booking_token")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  endedAt      DateTime?        @map("ended_at")
+
+  lead     Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sequence Sequence  @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([leadId])
+  @@index([status, nextRunAt])
+  @@map("enrollments")
+}
+
+model Message {
+  id           String           @id @default(uuid()) @db.Uuid
+  leadId       String           @map("lead_id") @db.Uuid
+  enrollmentId String?          @map("enrollment_id") @db.Uuid
+  channel      Channel
+  direction    MessageDirection
+  body         String
+  status       MessageStatus
+  /// Sequence step this message was sent for (unique per enrolment: a step sends at most once).
+  stepIndex    Int?             @map("step_index")
+  /// Who wrote it: ai | template | rep | lead | system.
+  author       String
+  authorId     String?          @map("author_id") @db.Uuid
+  providerId   String?          @unique @map("provider_id")
+  templateSid  String?          @map("template_sid")
+  /// Inbound only: meeting | question | not_interested | opt_out | other.
+  intent       String?
+  error        String?
+  /// AI-written messages: model, attempts, fallback, validation errors.
+  meta         Json             @default("{}")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  sentAt       DateTime?        @map("sent_at")
+  deliveredAt  DateTime?        @map("delivered_at")
+
+  lead       Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  enrollment Enrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+
+  @@unique([enrollmentId, stepIndex])
+  @@index([leadId, createdAt])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+/// A booked call. A partial unique index keeps two bookings off the same rep slot.
+model Meeting {
+  id         String        @id @default(uuid()) @db.Uuid
+  leadId     String        @map("lead_id") @db.Uuid
+  userId     String?       @map("user_id") @db.Uuid
+  startsAt   DateTime      @map("starts_at")
+  endsAt     DateTime      @map("ends_at")
+  provider   String
+  externalId String?       @unique @map("external_id")
+  status     MeetingStatus @default(BOOKED)
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([userId, startsAt])
+  @@map("meetings")
 }

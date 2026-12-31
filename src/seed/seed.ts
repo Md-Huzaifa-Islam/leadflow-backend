@@ -192,7 +192,8 @@ async function main() {
       lastName: last,
       title,
       message: message || null,
-      phone: rand() < 0.6 ? `+1 555 01${between(10, 99)}` : null,
+      // Fictional range (555-0100…0199); the mock provider fails 0100-0109 and 0199 on purpose.
+      phone: rand() < 0.6 ? `+1 415 555 01${between(10, 98)}` : null,
       source,
       sourceId: sources.get(source)!,
       ...enrichment,
@@ -264,6 +265,8 @@ async function main() {
     }
   }
 
+  const followup = await followupHistory(leads, now);
+
   await prisma.lead.createMany({ data: leads });
   await prisma.assignment.createMany({ data: assignments });
   await prisma.activity.createMany({ data: activities });
@@ -271,6 +274,10 @@ async function main() {
   await prisma.intakeEvent.createMany({ data: events });
   await prisma.mockCrmContact.createMany({ data: contacts });
   await prisma.crmSyncLog.createMany({ data: syncLogs });
+  await prisma.enrollment.createMany({ data: followup.enrollments });
+  await prisma.message.createMany({ data: followup.messages });
+  await prisma.meeting.createMany({ data: followup.meetings });
+  await prisma.activity.createMany({ data: followup.activities });
 
   // Persist rotation state and recompute open-lead counters from the data itself.
   for (const [teamId, c] of cursors) {
@@ -285,7 +292,135 @@ async function main() {
   console.log(`  users: ${await prisma.user.count()}  teams: ${teams.size}  rules: ${rules.length}`);
   console.log(`  leads: ${leads.length} (${byStatus.map((s) => `${s.status} ${s._count._all}`).join(', ')})`);
   console.log(`  activities: ${activities.length}  score attempts: ${attempts.length}`);
+  console.log(`  follow-up: ${followup.enrollments.length} enrolments, ${followup.messages.length} messages, ${followup.meetings.length} meetings`);
   console.log('\nDemo logins (password Demo1234!): admin@leadflow.dev, manager@leadflow.dev, rep1..rep6@leadflow.dev');
+}
+
+// ---------- follow-up history ----------
+
+const REPLIES = {
+  meeting: ['Yes, can we talk Thursday afternoon?', 'Sounds good. Is tomorrow at 10 possible?', 'Sure, happy to do a quick call this week'],
+  question: ['Does it integrate with HubSpot?', 'Do you support SSO with Okta?', 'Is there an API for importing leads?'],
+  not_interested: ['Thanks, we went with another tool.', 'Not right now, maybe next quarter.'],
+} as const;
+
+/**
+ * Sequences, settings and 30 days of follow-up conversations for the seeded leads: leads
+ * with a phone number mostly gave consent; a share replied, some booked a call, a few opted out.
+ * Mutates the lead rows (consent, E.164 number, last reply) before they are inserted.
+ */
+async function followupHistory(leads: Prisma.LeadCreateManyInput[], now: number) {
+  const companyName = 'Northwind Cloud';
+  await prisma.setting.create({ data: { key: 'followup', value: { enabled: true, sendFrom: '08:00', sendUntil: '20:00', autoReplyBooking: true, companyName } } });
+  const speed = await prisma.sequence.create({
+    data: {
+      name: 'Speed to lead',
+      channel: 'SMS',
+      tiers: ['HOT', 'WARM'],
+      steps: [
+        { delayMinutes: 0, mode: 'ai', text: 'Hi {firstName}, {repName} from {company} here. Thanks for reaching out! Happy to walk you through it on a short call: {bookingLink}' },
+        { delayMinutes: 24 * 60, mode: 'template', text: 'Hi {firstName}, just checking in. If a quick call helps, pick any time here: {bookingLink}' },
+        { delayMinutes: 3 * 24 * 60, mode: 'template', text: "Hi {firstName}, last nudge from me. Grab a slot whenever it suits: {bookingLink} – reply STOP and I won't text again." },
+      ],
+    },
+  });
+  await prisma.sequence.create({
+    data: {
+      name: 'WhatsApp nurture',
+      channel: 'WHATSAPP',
+      tiers: ['COLD'],
+      enabled: false,
+      steps: [
+        { delayMinutes: 0, mode: 'template', text: 'Hi {firstName}, thanks for your interest in {company}. Questions? Reply here, or book a call: {bookingLink}', whatsappContentSid: `HX${'0'.repeat(32)}` },
+        { delayMinutes: 2 * 24 * 60, mode: 'template', text: 'Hi {firstName}, would a 20-minute walkthrough help? {bookingLink}', whatsappContentSid: `HX${'1'.repeat(32)}` },
+      ],
+    },
+  });
+  const users = new Map((await prisma.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const enrollments: Prisma.EnrollmentCreateManyInput[] = [];
+  const messages: Prisma.MessageCreateManyInput[] = [];
+  const meetings: Prisma.MeetingCreateManyInput[] = [];
+  const activities: Prisma.ActivityCreateManyInput[] = [];
+  const slotsTaken = new Set<string>();
+  const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+
+  for (const lead of leads) {
+    if (!lead.phone || !lead.ownerId || (lead.tier !== 'HOT' && lead.tier !== 'WARM') || rand() > 0.75) continue;
+    const leadId = lead.id!;
+    const created = new Date(lead.createdAt as Date).getTime();
+    const ageMin = (now - created) / MINUTE;
+    lead.messagingConsent = true;
+    lead.phoneE164 = lead.phone.replace(/[^\d+]/g, '');
+    const token = randomUUID().replace(/-/g, '');
+    const enrollmentId = randomUUID();
+    const rep = users.get(lead.ownerId)!;
+    const link = `${appUrl}/book/${token}`;
+    const out = (step: number, at: number, body: string, author: string) => {
+      const id = randomUUID();
+      messages.push({ id, leadId, enrollmentId, channel: 'SMS', direction: 'OUTBOUND', body, status: 'DELIVERED', stepIndex: step, author, providerId: `mock-${id}`, createdAt: new Date(at), sentAt: new Date(at), deliveredAt: new Date(at + 1500), meta: author === 'ai' ? { promptVersion: 'followup-v1', provider: 'mock' } : {} });
+      activities.push({ leadId, type: 'MESSAGE_SENT', payload: { channel: 'SMS', author, messageId: id, body: body.slice(0, 200) }, createdAt: new Date(at) });
+    };
+    // Speed to lead: the first text goes out a few seconds after routing.
+    const firstAt = created + between(3, 9) * 1000 + between(0, 900);
+    const topic = /demo/i.test(String(lead.message)) ? ' about a demo' : /pricing|price/i.test(String(lead.message)) ? ' about pricing' : '';
+    out(0, firstAt, `Hi ${lead.firstName}, ${rep.split(' ')[0]} from ${companyName} here. Thanks for reaching out${topic}${lead.companyName ? ` for ${lead.companyName}` : ''}. Happy to walk you through it on a short call: ${link}`, 'ai');
+
+    const roll = rand();
+    const outcome = roll < 0.16 ? 'booked' : roll < 0.38 ? 'replied' : roll < 0.42 ? 'opted_out' : 'silent';
+    const replyAt = firstAt + between(2, 240) * MINUTE;
+    let status: 'ACTIVE' | 'REPLIED' | 'BOOKED' | 'COMPLETED' | 'OPTED_OUT' = 'ACTIVE';
+    let step = 1;
+    let endedAt: Date | null = null;
+    let stopReason: string | null = null;
+    if (outcome !== 'silent' && replyAt < now) {
+      const kind = outcome === 'booked' ? 'meeting' : outcome === 'opted_out' ? 'opt_out' : pick(['meeting', 'question', 'question', 'not_interested'] as const);
+      const body = kind === 'opt_out' ? 'STOP' : pick(REPLIES[kind]);
+      const inId = randomUUID();
+      messages.push({ id: inId, leadId, enrollmentId, channel: 'SMS', direction: 'INBOUND', body, status: 'RECEIVED', author: 'lead', intent: kind, providerId: `mock-in-${inId}`, createdAt: new Date(replyAt) });
+      activities.push({ leadId, type: kind === 'opt_out' ? 'OPTED_OUT' : 'MESSAGE_RECEIVED', payload: { channel: 'SMS', messageId: inId, body }, createdAt: new Date(replyAt) });
+      lead.lastInboundAt = new Date(replyAt);
+      endedAt = new Date(replyAt);
+      if (kind === 'opt_out') {
+        lead.optedOutAt = new Date(replyAt);
+        status = 'OPTED_OUT';
+        stopReason = 'The lead opted out';
+      } else {
+        status = 'REPLIED';
+        stopReason = 'The lead replied';
+        if (kind === 'meeting') {
+          const autoId = randomUUID();
+          const t = replyAt + 4000;
+          messages.push({ id: autoId, leadId, enrollmentId: null, channel: 'SMS', direction: 'OUTBOUND', body: `Great, ${lead.firstName}! Pick any time that suits you here: ${link} – ${rep.split(' ')[0]}`, status: 'DELIVERED', author: 'system', providerId: `mock-${autoId}`, createdAt: new Date(t), sentAt: new Date(t), deliveredAt: new Date(t + 1200) });
+        }
+        if (outcome === 'booked') {
+          const bookedAt = replyAt + between(5, 90) * MINUTE;
+          let start = new Date(bookedAt + between(1, 4) * DAY);
+          start.setUTCMinutes(start.getUTCMinutes() < 30 ? 0 : 30, 0, 0);
+          start.setUTCHours(Math.min(Math.max(start.getUTCHours(), 13), 20));
+          while (slotsTaken.has(`${lead.ownerId}|${start.getTime()}`)) start = new Date(start.getTime() + 30 * MINUTE);
+          slotsTaken.add(`${lead.ownerId}|${start.getTime()}`);
+          meetings.push({ leadId, userId: lead.ownerId, startsAt: start, endsAt: new Date(start.getTime() + 30 * MINUTE), provider: 'native', status: 'BOOKED', createdAt: new Date(bookedAt) });
+          activities.push({ leadId, type: 'MEETING_BOOKED', payload: { startsAt: start.toISOString(), provider: 'native' }, createdAt: new Date(bookedAt) });
+          status = 'BOOKED';
+          stopReason = 'Call booked';
+          endedAt = new Date(bookedAt);
+        }
+      }
+    } else {
+      // No reply: follow-ups at +1 day and +3 days, as far as the lead's age allows.
+      const nudges = [24 * 60, 4 * 24 * 60].filter((m) => m < ageMin);
+      nudges.forEach((m, i) => out(i + 1, firstAt + m * MINUTE, i === 0 ? `Hi ${lead.firstName}, just checking in. If a quick call helps, pick any time here: ${link}` : `Hi ${lead.firstName}, last nudge from me. Grab a slot whenever it suits: ${link} – reply STOP and I won't text again.`, 'template'));
+      step = 1 + nudges.length;
+      if (step >= 3) {
+        status = 'COMPLETED';
+        stopReason = 'All steps sent';
+        endedAt = new Date(firstAt + 4 * 24 * 60 * MINUTE);
+      }
+    }
+    const nextRunAt = status === 'ACTIVE' ? new Date(firstAt + (step === 1 ? 24 * 60 : 4 * 24 * 60) * MINUTE) : null;
+    enrollments.push({ id: enrollmentId, leadId, sequenceId: speed.id, status, currentStep: step, nextRunAt, stopReason, bookingToken: token, createdAt: new Date(firstAt - 2000), endedAt });
+  }
+  return { enrollments, messages, meetings, activities };
 }
 
 main()

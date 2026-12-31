@@ -14,6 +14,8 @@ import { RoutingModule } from './routing/routing.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { env } from './config/env';
 import { EventsModule } from './events/events.module';
+import { FollowupModule } from './followup/followup.module';
+import { MessagingModule } from './messaging/messaging.module';
 import { HealthController } from './health/health.controller';
 import { IntakeModule } from './intake/intake.module';
 import { LeadsModule } from './leads/leads.module';
@@ -65,6 +67,8 @@ export const loggerModule = (service: string) =>
     StreamModule,
     CrmModule,
     WebhooksModule,
+    MessagingModule,
+    FollowupModule,
   ],
   controllers: [HealthController],
   providers: [

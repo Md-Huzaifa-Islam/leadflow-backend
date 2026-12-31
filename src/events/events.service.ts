@@ -13,7 +13,10 @@ export type LeadEventType =
   | 'lead.assigned'
   | 'lead.unassigned'
   | 'lead.status_changed'
-  | 'lead.sla_breached';
+  | 'lead.sla_breached'
+  | 'lead.replied'
+  | 'lead.meeting_booked'
+  | 'lead.opted_out';
 
 export interface LeadEvent {
   type: LeadEventType;

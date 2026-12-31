@@ -47,3 +47,8 @@ One line per decision, with the reason.
 - Webhook subscriptions are cached for 5 s in each process, so events without subscribers cost no queue traffic (important at load-test volume); endpoint changes invalidate the cache locally.
 - The load test runs in its own compose project (`COMPOSE_PROJECT_NAME=leadflow-load`, own volumes) so it never wipes demo data; it counts only workers whose heartbeat is under 15 s old.
 - Items that need the owner's accounts or keys (live demo, recordings, real LLM/HubSpot keys, CI token) are tracked as TODOs in `docs/portfolio.md`; everything else in the docs is measured.
+- Follow-up sequences run in LeadFlow's own BullMQ queue, not the shared n8n: each step must check and change lead state (reply, opt-out, booking, rep takeover) in one transaction, which n8n can't do against our database safely. n8n can still subscribe to the new `lead.replied` / `lead.meeting_booked` / `lead.opted_out` webhooks.
+- Messages are sent at most once: the row is written under a lock before the provider call, and a retried job that finds it still queued marks it failed rather than resending. A missing follow-up is better than a double text to a prospect.
+- We confirm opt-outs ourselves only on WhatsApp; Twilio already answers SMS STOP with its own confirmation.
+- WhatsApp outside the 24-hour customer-service window may only send approved templates (Twilio Content API `ContentSid` + `ContentVariables`); steps without a template are skipped there rather than failing.
+- Booking is native by default (owner's working hours, 30-minute slots, unique index against double booking) so the demo needs no account; Cal.com is a drop-in via redirect + signed webhook, matched by the attendee's email.

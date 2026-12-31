@@ -293,6 +293,11 @@ export class AssignmentService {
       this.logger.warn({ correlationId: opts.correlationId, leadId, reason: result.reason }, 'Lead sent to the unassigned queue');
       await this.events.publish('lead.unassigned', leadId, { reason: result.reason });
     }
+    if (result.status === 'assigned' || result.status === 'unassigned') {
+      // Speed to lead: the follow-up starts right after the first routing decision (the
+      // enrol job skips leads without consent or a phone number, and leads enrolled before).
+      await this.queues.add(QUEUES.FOLLOWUP, 'enroll', { leadId, correlationId: opts.correlationId }, { jobId: `enroll-${leadId}`, attempts: 3 });
+    }
   }
 
   async slaMinutes(): Promise<number> {

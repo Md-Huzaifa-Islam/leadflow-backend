@@ -25,10 +25,16 @@ export const leadInputSchema = z.object({
     .transform((v) => v.toUpperCase())
     .optional()
     .nullable(),
+  /** Agreed to SMS / WhatsApp contact (checkbox on the form, or a mapped field). */
+  messagingConsent: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .nullable()
+    .transform((v) => v === true || (typeof v === 'string' && ['true', '1', 'yes', 'y', 'on', 'checked'].includes(v.trim().toLowerCase()))),
 });
 export type LeadInput = z.infer<typeof leadInputSchema>;
 
 /** Lead fields a webhook source or CSV import can map onto. */
-export const MAPPABLE_FIELDS = ['email', 'firstName', 'lastName', 'phone', 'title', 'companyName', 'message', 'country'] as const;
+export const MAPPABLE_FIELDS = ['email', 'firstName', 'lastName', 'phone', 'title', 'companyName', 'message', 'country', 'messagingConsent'] as const;
 export type MappableField = (typeof MAPPABLE_FIELDS)[number];
 export const fieldMapSchema = z.record(z.enum(MAPPABLE_FIELDS), z.string().min(1).max(200));

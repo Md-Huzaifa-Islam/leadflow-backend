@@ -49,3 +49,6 @@
 ## Load test re-run with integrations (2026-10-17)
 - Re-ran `pnpm loadtest` in an isolated compose project (own volumes, 4 workers) so the dev database was untouched: PASS, 10,000/10,000, 0 lost, 0 doubles, capacity exact, RR 1750×4, 104 leads/s, steady-state intake → assigned p95 26 ms, with 10,199 CRM pushes happening alongside. The report now counts only fresh worker heartbeats (the earlier "8 workers" included keys from replaced containers).
 - Added `docs/portfolio.md` (case study with measured numbers, Upwork title, Loom script, owner TODOs for live demo, recordings and API keys).
+
+## Follow-up: SMS / WhatsApp + booking (2026-12-24)
+- Done: sequences (AI or template steps), Twilio + mock messaging, inbound replies with signature check, intent classification, STOP handling, rep takeover, quiet hours per lead time zone, WhatsApp 24-hour rule, native booking page + Cal.com webhook, stats (reply/booking rates, speed-to-lead p50/p90), seed conversations. 179 tests (27 new).

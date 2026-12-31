@@ -49,6 +49,19 @@ const envSchema = z.object({
   CRM_PROVIDER: z.enum(['mock', 'hubspot']).optional(),
   HUBSPOT_ACCESS_TOKEN: z.string().optional(),
 
+  /** SMS / WhatsApp follow-up. `mock` stores messages and lets you play the lead from the UI. */
+  MESSAGING_PROVIDER: z.enum(['mock', 'twilio']).optional(),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  /** SMS sender: a Messaging Service SID (MG...) or a phone number in E.164. */
+  TWILIO_SMS_FROM: z.string().optional(),
+  /** WhatsApp sender number in E.164 (without the `whatsapp:` prefix). */
+  TWILIO_WHATSAPP_FROM: z.string().optional(),
+  /** native = LeadFlow's booking page over reps' working hours; calcom = link to Cal.com + its webhook. */
+  BOOKING_PROVIDER: z.enum(['native', 'calcom']).default('native'),
+  CALCOM_BOOKING_URL: z.string().url().optional(),
+  CALCOM_WEBHOOK_SECRET: z.string().optional(),
+
   /** Deterministic fault injection in the mock LLM so repair/fallback paths are demoable. */
   MOCK_LLM_FAULTS: bool.default('true'),
 });
@@ -56,6 +69,7 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema> & {
   llmProvider: 'mock' | 'openai' | 'anthropic';
   crmProvider: 'mock' | 'hubspot';
+  messagingProvider: 'mock' | 'twilio';
   corsOrigins: string[];
 };
 
@@ -69,11 +83,18 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const e = parsed.data;
+  if (e.MESSAGING_PROVIDER === 'twilio' && !(e.TWILIO_ACCOUNT_SID && e.TWILIO_AUTH_TOKEN)) {
+    throw new Error('Invalid environment configuration:\n  - MESSAGING_PROVIDER=twilio needs TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN');
+  }
+  if (e.BOOKING_PROVIDER === 'calcom' && !e.CALCOM_BOOKING_URL) {
+    throw new Error('Invalid environment configuration:\n  - BOOKING_PROVIDER=calcom needs CALCOM_BOOKING_URL');
+  }
   return {
     ...e,
     // Real providers switch on only when their keys are present.
     llmProvider: e.LLM_PROVIDER ?? (e.OPENAI_API_KEY ? 'openai' : e.ANTHROPIC_API_KEY ? 'anthropic' : 'mock'),
     crmProvider: e.CRM_PROVIDER ?? (e.HUBSPOT_ACCESS_TOKEN ? 'hubspot' : 'mock'),
+    messagingProvider: e.MESSAGING_PROVIDER ?? (e.TWILIO_ACCOUNT_SID && e.TWILIO_AUTH_TOKEN ? 'twilio' : 'mock'),
     corsOrigins: e.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
   };
 }
